@@ -351,10 +351,11 @@ Wishes for later, not in version 1:
   not the inbox agent, hands over the one message that answers the question, by
   its ID. The work session fetches it with a tool; it arrives as a tool result
   with the R2 label.
-- Letting a work session answer a question the inbox agent cannot (side A).
-  Sketch: the inbox agent says it does not know and the question stays open. The
-  owner goes to the work session that knows best and types `/a2a take`; that
-  session gets the question with the R2 label. The owner chooses the session, not
+- Letting a work session answer in place of the inbox agent (side A).
+  Sketch: by default the inbox agent answers. At any time the owner can go to any
+  work session and type `/a2a take`; that session gets the message with the R2
+  label, also one the inbox agent has already answered. A taken message is no
+  longer answered by the inbox agent. The owner chooses the session, not
   the inbox agent, which sees no list of sessions. The answer leaves only after
   the owner has seen its exact text.
 - The last two put a message from the other side into a work session. That

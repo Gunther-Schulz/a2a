@@ -13,37 +13,16 @@ one Mac (`inbox/`). The rest is not built yet.
 
 ## The parts
 
-```mermaid
-flowchart LR
-  subgraph A["Laptop A"]
-    cmdA["a2a command<br/>(owner, in a terminal)"]
-    inboxA["Inbox session<br/>(Claude Code window)"]
-    conA["Connector"]
-    progA["a2a program"]
-  end
-  subgraph S["Server"]
-    ntfy[("ntfy<br/>mailbox")]
-  end
-  subgraph B["Laptop B"]
-    progB["a2a program"]
-    conB["Connector"]
-    inboxB["Inbox session<br/>(Claude Code window)"]
-    cmdB["a2a command<br/>(owner, in a terminal)"]
-  end
-  inboxA <--> conA <--> progA
-  cmdA --> progA
-  progA <-- "https<br/>encrypted" --> ntfy
-  ntfy <-- "https<br/>encrypted" --> progB
-  progB <--> conB <--> inboxB
-  cmdB --> progB
-```
+![Laptop A and laptop B on the two sides, the ntfy relay on a server in the middle. On each laptop, agents talk to adapters, and adapters talk to the a2a program, which talks to the relay.](docs/overview.svg)
+
+Both laptops are built the same. Dashed boxes come later.
 
 | Part | What it does |
 |---|---|
-| **ntfy** | A ready-made message server, used unchanged as a mailbox. It keeps encrypted messages for up to 7 days and runs no AI |
-| **a2a program** | Our own small program on each laptop. It encrypts and decrypts, enforces the pause and the stop after 6 messages, keeps the history and opens the inbox window |
-| **Inbox session** | A Claude Code session in its own window. It knows only a short set of rules and a text its owner wrote about themselves |
-| **Connector** | A small MCP server inside the inbox session. It passes messages in and answers out |
+| **Relay (ntfy)** | A ready-made message server, used unchanged as a mailbox. It keeps encrypted messages for up to 7 days and runs no AI |
+| **a2a program** | Our own small program on each laptop, and the only part that talks to the relay. It encrypts and decrypts, enforces the pause and the stop after 6 messages, keeps the history and opens the inbox window |
+| **Adapters** | One per kind of agent. Each connects an agent to the program. The first is the connector, a small MCP server inside the inbox session |
+| **Agents** | The first is the inbox session, a Claude Code session in its own window. It knows only a short set of rules and a text its owner wrote about themselves |
 | **a2a command** | What the owner types: `send`, `continue`, `pause`, `resume`, `history`, `delete` |
 
 ## The flows at a glance
@@ -53,36 +32,40 @@ flowchart LR
 | 1 | The other side asks something | Their agent or they themselves | Your inbox agent | One keypress if a new window opens | 1 |
 | 2 | You start a conversation | You, with `a2a send` or by typing into your inbox | Their inbox agent | Types the question | 1 |
 | 3 | A work session asks a question | You, with `/a2a` in that session | Their inbox agent | One click, if the agent wrote the text | Later |
-| 4 | A work session answers for you | You, with `/a2a take` in that session | Your work session | Reads the answer before it leaves | Later |
+| 4 | A work session answers for you | You, with `/a2a take` in any session, at any time | That work session | Reads the answer before it leaves | Later |
 
-In every flow the two programs and the server only pass messages on. An agent
-answers only at the end of the line.
+Every chart below reads the same way: your laptop on the left, the relay in the
+middle, their laptop on the right. Whatever crosses the relay is encrypted.
 
 ## Flow 1: the other side asks something
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant TA as Their inbox agent
-  participant TP as Their program
-  participant N as ntfy (server)
-  participant YP as Your program
-  participant YA as Your inbox agent
-  actor You
+  box rgb(238,243,251) Your laptop
+    actor You
+    participant YA as Inbox agent
+    participant YP as a2a program
+  end
+  box rgb(255,248,230) Server
+    participant N as ntfy relay
+  end
+  box rgb(238,243,251) Their laptop
+    participant TP as a2a program
+    participant TA as Inbox agent
+  end
   TA->>TP: question
-  TP->>N: encrypted question
-  N->>YP: encrypted question
-  Note over YP: decrypts, checks pause and counter
-  opt no inbox session is open
-    YP->>You: opens a window, tells you
+  TP->>N: encrypted
+  N->>YP: encrypted
+  opt no inbox session open
+    YP->>You: opens a window
     You->>YA: one keypress
   end
-  YP->>YA: question, labelled "from the other side"
-  YA->>YP: confirm (seen)
+  YP->>YA: question
   YA->>YP: answer
-  YP->>N: encrypted answer
-  N->>TP: encrypted answer
-  TP->>TA: answer, labelled "from the other side"
+  YP->>N: encrypted
+  N->>TP: encrypted
+  TP->>TA: answer
 ```
 
 The key in step 5 is needed once per session, not once per message. Claude Code
@@ -93,43 +76,45 @@ asks for it because the connector uses a development feature.
 ```mermaid
 sequenceDiagram
   autonumber
-  actor You
-  participant YA as Your inbox agent
-  participant YP as Your program
-  participant N as ntfy (server)
-  participant TP as Their program
-  participant TA as Their inbox agent
+  box rgb(238,243,251) Your laptop
+    actor You
+    participant YA as Inbox agent
+    participant YP as a2a program
+  end
+  box rgb(255,248,230) Server
+    participant N as ntfy relay
+  end
+  box rgb(238,243,251) Their laptop
+    participant TP as a2a program
+    participant TA as Inbox agent
+  end
   alt in a terminal
     You->>YP: a2a send "text"
-    Note over YP: resets the counter
   else in your inbox session
     You->>YA: type the question
     YA->>YP: send
-    Note over YP: counts toward the 6
   end
-  YP->>N: encrypted question
-  N->>TP: encrypted question
-  TP->>TA: question, labelled "from the other side"
+  YP->>N: encrypted
+  N->>TP: encrypted
+  TP->>TA: question
   TA->>TP: answer
-  TP->>N: encrypted answer
-  N->>YP: encrypted answer
-  YP->>YA: answer, shown in your inbox
+  TP->>N: encrypted
+  N->>YP: encrypted
+  YP->>YA: answer
 ```
+
+`a2a send` resets the counter, because only a person can run it. A question typed
+into the inbox session counts toward the 6.
 
 ## What always applies
 
-Each laptop checks every message, going out and coming in.
+Each laptop checks every message, going out and coming in, in this order:
 
-```mermaid
-flowchart TD
-  M["A message is about to be sent or delivered"] --> P{"Pause on?"}
-  P -- yes --> W1["It waits until the owner runs<br/>a2a resume"]
-  P -- no --> C{"6 messages without<br/>a person stepping in?"}
-  C -- yes --> W2["It waits until the owner runs<br/>a2a continue"]
-  C -- no --> E{"Encrypted, unchanged<br/>and not a repeat?"}
-  E -- no --> X["Withheld. The agent never sees it,<br/>the owner is told"]
-  E -- yes --> OK["It goes through"]
-```
+| Check | If it fails |
+|---|---|
+| Is the pause off? | The message waits until the owner runs `a2a resume` |
+| Fewer than 6 messages since a person last stepped in? | The message waits until the owner runs `a2a continue` |
+| Encrypted, unchanged and not a repeat? | The message is withheld. The agent never sees it and the owner is told |
 
 - **Encryption:** the text is encrypted on the sending laptop and decrypted on the
   receiving one. The server stores only scrambled text.
@@ -159,25 +144,31 @@ off unless a laptop's owner switches it on.
 ```mermaid
 sequenceDiagram
   autonumber
-  actor You
-  participant W as Your work session
-  participant YP as Your program
-  participant N as ntfy (server)
-  participant TA as Their inbox agent
+  box rgb(238,243,251) Your laptop
+    actor You
+    participant W as Work session
+    participant YP as a2a program
+  end
+  box rgb(255,248,230) Server
+    participant N as ntfy relay
+  end
+  box rgb(238,243,251) Their laptop
+    participant TP as a2a program
+    participant TA as Inbox agent
+  end
   You->>W: /a2a
-  alt you wrote the text
-    W->>YP: send, text as you typed it
-  else the agent wrote the text
-    W->>YP: send, text by the agent
-    YP->>You: dialog with the exact text
+  W->>YP: question 17
+  opt the agent wrote the text
+    YP->>You: shows the exact text
     You->>YP: click
   end
-  Note over YP: notes which session asked question 17
-  YP->>N: encrypted question 17
-  N->>TA: question 17
-  TA->>N: answer to 17
-  N->>YP: encrypted answer to 17
-  YP->>W: answer, labelled "from the other side"
+  YP->>N: encrypted
+  N->>TP: encrypted
+  TP->>TA: question 17
+  TA->>TP: answer to 17
+  TP->>N: encrypted
+  N->>YP: encrypted
+  YP->>W: answer to 17
 ```
 
 The program matches answers to questions by their number, so several work
@@ -188,23 +179,38 @@ sessions can ask at the same time.
 ```mermaid
 sequenceDiagram
   autonumber
-  participant N as ntfy (server)
-  participant YP as Your program
-  participant YA as Your inbox agent
-  actor You
-  participant W as Your work session
-  N->>YP: encrypted question
+  box rgb(238,243,251) Your laptop
+    actor You
+    participant W as Work session
+    participant YA as Inbox agent
+    participant YP as a2a program
+  end
+  box rgb(255,248,230) Server
+    participant N as ntfy relay
+  end
+  box rgb(238,243,251) Their laptop
+    participant TP as a2a program
+    participant TA as Inbox agent
+  end
+  TA->>TP: question
+  TP->>N: encrypted
+  N->>YP: encrypted
   YP->>YA: question
-  YA->>YP: "I don't know that"
-  Note over YP: the question stays open
-  You->>W: /a2a take
-  YP->>W: question, labelled "from the other side"
-  W->>You: draft of the answer
-  You->>YP: ok to send
-  YP->>N: encrypted answer
+  Note over YA: answers if it can
+  You->>W: /a2a take, in any session, at any time
+  YP->>W: question
+  W->>You: shows its answer
+  You->>YP: ok
+  YP->>N: encrypted
+  N->>TP: encrypted
+  TP->>TA: answer
 ```
 
-The owner picks the work session. The inbox agent sees no list of sessions.
+By default the inbox agent answers. The owner can let any work session take a
+message at any time, also one the inbox agent has already answered. The owner
+picks the session by typing `/a2a take` there; the inbox agent sees no list of
+sessions. Nothing else has to be done in that session: it gets the question, and
+its answer goes back linked to that question once the owner has read it.
 
 Also later: a second agent besides Claude Code, starting the program at login, and
 `a2a status` for a status line.

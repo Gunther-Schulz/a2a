@@ -6,7 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const NTFY = "src/ntfy.mjs", DIALOG = "src/dialog.mjs", MACOS = "src/dialog-macos.js";
+const NTFY = "src/ntfy.mjs", DIALOG = "src/dialog.mjs", MACOS = "src/dialog-macos.js", LINUX = "src/dialog-linux.js";
 const mac = process.platform === "darwin";
 const cases = [
   { test: "T2: the next fetch", in: "t02-offline", gone: "asking for what came after the last message", file: NTFY,
@@ -52,9 +52,19 @@ const cases = [
   ] : []),
 ];
 
+// Run in the container by scripts/check-dialog-linux.sh.
+const linux = [
+  { test: "T23: a click", gone: "cancel as the answer unless Send was clicked", from: `let answer = 'cancel'`, to: `let answer = 'send'` },
+  { test: "Escape cancels", gone: "the Escape key", from: `window.add_controller(keys);`, to: `` },
+  { test: "no key sends", gone: "keeping the keyboard away from Send", from: `focusable: false`, to: `focusable: true` },
+  { test: "T28: the dialog shows", gone: "showing the text as it is", from: `set_text(text, -1)`, to: `set_text(text.trim(), -1)` },
+  { test: "a text that is not", gone: "the check for valid UTF-8", from: `fatal: true`, to: `fatal: false` },
+].map((c) => ({ ...c, file: LINUX, in: "linux/dialog.linux" }));
+if (process.argv[2] === "linux") cases.splice(0, cases.length, ...linux);
+
 const run = (dir, c) => new Promise((done) => execFile(process.execPath,
-  ["--test", "--test-reporter=tap", `--test-name-pattern=^${c.test}`, join("tests", `${c.in}.test.mjs`)],
-  { cwd: dir, timeout: 30_000 }, (error, out) => done({ passed: !error && /^# pass [1-9]/m.test(out), failed: /^# fail [1-9]/m.test(out), out })));
+  ["--test", "--test-reporter=tap", `--test-name-pattern=^${c.test}`, join("tests", c.in.startsWith("linux/") ? `${c.in}.mjs` : `${c.in}.test.mjs`)],
+  { cwd: dir, timeout: 60_000 }, (error, out) => done({ passed: !error && /^# pass [1-9]/m.test(out), failed: /^# fail [1-9]/m.test(out), out })));
 
 async function check(c) {
   const dir = mkdtempSync(join(tmpdir(), "a2a-red-"));

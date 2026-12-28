@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 const macos = process.platform === "darwin";
 const NOTIFY = 'on run argv\ndisplay notification "New message from " & item 1 of argv with title "a2a"\nend run';
 
-// Commands are lists: the program, then its arguments. There is no default for the
-// dialog on Linux until trial P7 has been done there.
-export const DIALOG = macos ? ["/usr/bin/osascript", "-l", "JavaScript", fileURLToPath(new URL("dialog-macos.js", import.meta.url))] : null;
+// Commands are lists: the program, then its arguments. gjs comes with GNOME.
+const here = (file) => fileURLToPath(new URL(file, import.meta.url));
+export const DIALOG = macos ? ["/usr/bin/osascript", "-l", "JavaScript", here("dialog-macos.js")] : ["gjs", "-m", here("dialog-linux.js")];
 export const NOTIFICATION = macos ? ["/usr/bin/osascript", "-e", NOTIFY] : ["notify-send", "a2a: new message from"];
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];

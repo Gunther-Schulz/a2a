@@ -48,7 +48,7 @@ the trial.
 | P2 | **Works, 16 KB stays** | A message of 22,180 bytes, the size of 16 KB of encrypted text, came back identical and not as a file. It expires after 168 hours. ntfy logs a warning that more than 4 KB is "largely untested" |
 | P3 | **Refused** | 32,768 bytes are stored, 32,769 are refused with status 400, "attachments not allowed". Sending a file is refused the same way |
 | P4 | **Works** | Each user can write only to their own topic and read only the other's. Everything else is refused: 403 with a valid token or none, 401 with a wrong or removed token. After one token was removed, the other person's still worked |
-| P7 | **Works on macOS. On side B's Linux, `zenity` does not fit; a replacement is offered** (below) | The dialog opens from a program without a terminal, shows 16 KB in a box that scrolls, and closing it lets nothing through. In the last test by hand a click on Send gave "send", a click on Cancel and the Escape key gave "cancel", and Return did not close it. Two earlier tests by hand failed: the first with Send on the left, where Cancel is expected; the second, after that was fixed, for a reason we did not find. So `tests/by-hand/dialog.mjs` is to be run again with the finished `a2a send`. Not tried: whether a program with the macOS right to control other apps can click it |
+| P7 | **Works on macOS and, with side B's own dialog instead of `zenity`, on Linux** (below) | The dialog opens from a program without a terminal, shows 16 KB in a box that scrolls, and closing it lets nothing through. In the last test by hand a click on Send gave "send", a click on Cancel and the Escape key gave "cancel", and Return did not close it. Two earlier tests by hand failed: the first with Send on the left, where Cancel is expected; the second, after that was fixed, for a reason we did not find. So `tests/by-hand/dialog.mjs` is to be run again with the finished `a2a send`. Not tried: whether a program with the macOS right to control other apps can click it |
 
 Also seen:
 
@@ -73,8 +73,11 @@ Also seen:
 - Limits of that trial, as side B states them: it ran on a hidden X11 screen
   with simulated clicks and keys. On the real desktop only the Send button was
   tried by hand.
-- The code is in the issue and is not in this repository yet. It is added like
-  any other code: reviewed, with its tests.
+- The code is now `src/dialog-linux.js`, unchanged from the issue, after a review
+  on side A. `scripts/check-dialog-linux.sh` tests it in a Debian container on a
+  hidden X11 screen, also with simulated input: the clicks, 13 key combinations,
+  and that the window shows the exact text. Open: Cancel, Return and Escape by hand
+  on a real desktop, with `tests/by-hand/dialog.mjs`.
 
 ## 3. The pieces
 
@@ -93,6 +96,7 @@ commands/a2a.md         the short command file for Claude Code
 server/                 ntfy settings and the command list for the server's owner
 tests/                  one file per acceptance test, plus a stand-in ntfy
 scripts/check.sh        runs everything that needs no model call
+scripts/check-dialog-linux.sh  tests the Linux dialog in a container, needs Docker
 scripts/check-server.sh runs the tests of server/ on the real ntfy, needs Docker
 ```
 
@@ -218,7 +222,7 @@ arguments. The notification gets the sender's name only, never the text (R15).
 
 | | macOS | Linux |
 |---|---|---|
-| Dialog | `osascript` with `src/dialog-macos.js`: the text in a box that scrolls, Cancel on the left and Send on the right. No key sends, Escape cancels | Not `zenity`. Side B offers `src/dialog-linux.js` for `gjs`, to be reviewed and added (P7, side B's result) |
+| Dialog | `osascript` with `src/dialog-macos.js`: the text in a box that scrolls, Cancel on the left and Send on the right. No key sends, Escape cancels | `gjs` with `src/dialog-linux.js`: the same, for GNOME. Not `zenity`, where Return sends |
 | Notify | a desktop notification through `osascript` | `notify-send` |
 
 ## 6. On the server

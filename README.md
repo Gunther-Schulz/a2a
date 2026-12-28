@@ -23,7 +23,7 @@ Both laptops are built the same. Dashed boxes come later.
 | **a2a program** | Our own small program on each laptop, and the only part that talks to the relay. It encrypts and decrypts, enforces the pause and the stop after 6 messages, keeps the history and opens the inbox window |
 | **Adapters** | One per kind of agent. Each connects an agent to the program. The first is the connector, a small MCP server inside the inbox session |
 | **Agents** | The first is the inbox session, a Claude Code session in its own window. It knows only a short set of rules and a text its owner wrote about themselves |
-| **a2a command** | What the owner types: `send`, `continue`, `pause`, `resume`, `history`, `delete` |
+| **a2a command** | `send`, `inbox`, `continue`, `pause`, `resume`, `history`, `delete`. The owner types it in a terminal, or an agent in one of the owner's other sessions runs it as a tool. `send`, `continue` and `resume` go through only after the owner's click on a dialog, because the program cannot tell who ran them |
 
 ## The flows at a glance
 
@@ -110,11 +110,15 @@ into the inbox session counts toward the 6.
 
 Each laptop checks every message, going out and coming in, in this order:
 
-| Check | If it fails |
-|---|---|
-| Is the pause off? | The message waits until the owner runs `a2a resume` |
-| Fewer than 6 messages since a person last stepped in? | The message waits until the owner runs `a2a continue` |
-| Encrypted, unchanged and not a repeat? | The message is withheld. The agent never sees it and the owner is told |
+| Check | Outgoing message, if it fails | Incoming message, if it fails |
+|---|---|---|
+| Is the pause off? | Refused with a reason, not kept | Waits until the owner runs `a2a resume` |
+| Fewer than 6 messages since a person last stepped in? | Refused with a reason, not kept | Waits until the owner runs `a2a continue` |
+| Encrypted, unchanged and not a repeat? | Not sent | Withheld. The agent never sees it and the owner is told |
+
+After the stop at 6, both owners run `a2a continue`. Each laptop counts by itself,
+so if only one of them continues, that side's next message waits on the other
+laptop. That is intended and not a fault.
 
 - **Encryption:** the text is encrypted on the sending laptop and decrypted on the
   receiving one. The server stores only scrambled text.
@@ -123,6 +127,9 @@ Each laptop checks every message, going out and coming in, in this order:
 - **Counter:** only a person resets the stop after 6, on their own laptop. A new
   session, a pause or a restart does not.
 - **Pause:** each person has their own. One person cannot undo the other's.
+
+**Rule for both sides:** no client data, passwords or private information in the
+inbox session or in any message.
 
 ## What it does not protect against
 

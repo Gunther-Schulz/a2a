@@ -1,8 +1,8 @@
 # a2a: messages between two people's agents
 
 Status: 2026-12-28, after side B's second review. Side B agreed to ntfy, https and
-the stop after 6; section 10 lists what changed since 2026-12-24. One question is
-open for side B (question 1). Only a test of the inbox session exists (`inbox/`);
+the stop after 6; section 10 lists what changed since 2026-12-24. No question is
+open. Only a test of the inbox session exists (`inbox/`);
 nothing else is built. How we plan to build it is in `BUILD.md`.
 
 ## 1. Goal
@@ -29,7 +29,8 @@ groups, more than two people, shared live sessions, agents other than Claude Cod
 | Message text is encrypted on the laptops, with sender, recipient, time and message ID bound to it | Decided ([#3](https://github.com/happyhackerbird/a2a/issues/3)) |
 | Stop after 6 back-and-forth messages, reset only by a person; no hourly limit | Decided |
 | A person starts a conversation with `a2a send "text"` (R13) | Decided |
-| A conversation can also be started from the inbox session, with a third tool `send` that never resets the counter (R13) | Decided by side A, see question 1 |
+| A conversation can also be started from the inbox session, with a third tool `send` that never resets the counter (R13) | Decided |
+| `a2a send`, `a2a continue` and `a2a resume` go through only after the owner's click on a dialog (R4, R5) | Decided |
 | No A2A wrapper ([a2a-wrapper](https://github.com/shashikanth-gs/a2a-wrapper)) in version 1 | Decided by side A, see section 10 |
 
 ## 3. How it works
@@ -125,6 +126,13 @@ ntfy comes from its documentation; it has not been run by us yet.
 - A message sent from the inbox session counts like any agent message and never
   resets the counter, even if the owner typed it there. The program cannot tell
   who wrote it.
+- The `a2a` command can be run by the owner in a terminal, or by an agent in one
+  of the owner's other sessions as a tool. The program cannot tell the two apart.
+  So `a2a send` and `a2a continue` show a desktop dialog with the exact text or
+  action, and only the owner's click lets them through. That click is the person
+  stepping in. The inbox agent cannot run the command at all.
+- After the stop, both owners run `a2a continue`, because each laptop counts by
+  itself. If only one does, that side's next message waits on the other laptop.
 - A laptop resets its counter only for its own owner. It cannot know whether a
   person or an agent wrote on the other side, so a message from there never
   resets it.
@@ -132,7 +140,8 @@ ntfy comes from its documentation; it has not been run by us yet.
   to be raised for this; its documentation calls larger values "largely untested".
   If T7 fails with the raised limit, ours is lowered to what fits the default,
   about 2.5 KB of text.
-- A refused message returns a clear reason and is not queued.
+- An outgoing message that is refused returns a clear reason and is not queued.
+  An incoming message waits on the laptop.
 - No hourly limit.
 - Each laptop counts and stops by itself. A changed program on one side cannot
   switch off the other side's limits.
@@ -142,8 +151,9 @@ ntfy comes from its documentation; it has not been run by us yet.
   once. Waiting messages are kept.
 - Each person has their own pause. Messages flow only when neither is set, so
   one person cannot undo the other's pause.
-- The agents cannot run the `a2a` command, so they cannot pause, resume or
-  continue.
+- The inbox agent cannot run the `a2a` command, so it cannot pause, resume or
+  continue. Run from any other session, `a2a resume` needs the owner's click on a
+  dialog, as in R4. `a2a pause` needs none.
 
 ### R6. Readable history
 - The program keeps both sides' messages on the laptop, readable only by its
@@ -304,6 +314,7 @@ Each test must first be seen to fail with the protection it checks removed.
 | T20 | Message stored on the server for more than 7 days | Gone from ntfy's stored data |
 | T21 | After the stop after 6: new inbox session, quiet period, pause and resume, restart of the program | Still stopped, until a person runs `a2a continue` |
 | T22 | `a2a send "text"` by a person; a message started from the inbox session with `send`, before and after the stop after 6 | The first arrives with the R2 label and resets the counter. The second arrives and counts toward the 6. After the stop it is refused with a reason |
+| T23 | `a2a send`, `a2a continue` and `a2a resume` started by a program, without the owner's click | Nothing is sent, the counter and the pause stay as they were |
 
 T1 to T4, T12, T15 and T17 must also be run between the two real laptops.
 
@@ -326,8 +337,11 @@ T1 to T4, T12, T15 and T17 must also be run between the two real laptops.
 
 ## 9. Open questions
 
-1. Side B: is the third tool `send` acceptable (R13)? It lets the owner start a
-   conversation by typing into the inbox session. It never resets the counter.
+None at the moment.
+
+Answered by side B on 2026-12-28, second round: the third tool `send` is
+acceptable; the dialog for `a2a send` and `a2a continue` is wanted; the two
+work-session flows wait until version 1 runs.
 
 Answered by side A on 2026-12-28: `a2a send "text"` is the way a person starts a
 conversation (R13), as side B proposed.

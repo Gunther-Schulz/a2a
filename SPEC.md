@@ -253,7 +253,7 @@ There are two ways. Both go through the same encryption, pause and limits, and
 both are shown on the other side with the label from R2.
 
 - **In the terminal:** a person runs `a2a send "text"`. This resets the counter
-  (R4), because only a person can run it.
+  (R4), because it goes through only after the owner's click on a dialog.
 - **In the inbox session:** the owner opens it with `a2a inbox`, or uses one that
   is open, and types what to ask. The agent sends it with the `send` tool. This
   counts toward the 6 and does not work after the stop until a person runs

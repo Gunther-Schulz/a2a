@@ -103,7 +103,8 @@ sequenceDiagram
   YP->>YA: answer
 ```
 
-`a2a send` resets the counter, because only a person can run it. A question typed
+`a2a send` resets the counter, because it goes through only after the owner's
+click on a dialog. A question typed
 into the inbox session counts toward the 6.
 
 ## What always applies

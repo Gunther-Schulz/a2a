@@ -2,7 +2,8 @@
 
 Status: 2026-12-28, after side B's second review. Side B agreed to ntfy, https and
 the stop after 6; section 10 lists what changed since 2026-12-24. One question is
-open for side B (question 1). Only a test of the inbox session exists (`inbox/`); nothing else is built.
+open for side B (question 1). Only a test of the inbox session exists (`inbox/`);
+nothing else is built. How we plan to build it is in `BUILD.md`.
 
 ## 1. Goal
 

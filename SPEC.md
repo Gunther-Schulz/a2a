@@ -179,6 +179,21 @@ dropped are listed in section 10.
 - It stores what it fetches, so `a2a read` finds it on the laptop at once.
 - Without it, `a2a read` and `a2a history` fetch from ntfy themselves.
 
+### R15. Message text is handled as data
+- `a2a read` and `a2a watch` write into a terminal. So control characters are
+  removed from a message's text when it arrives, before it is stored or printed:
+  everything that could clear the screen, move the cursor, change colours or
+  reverse the direction of text. Line breaks and tabs stay.
+- The same is done to a text before it is shown in the dialog and sent, so what
+  the owner sees is what leaves.
+- Every line of a message is printed with a fixed mark in front of it. A message
+  therefore cannot imitate the label of R2 or the start of another message.
+- The text is handed to the dialog as data. It is never built into a command
+  line, so quotation marks, backticks or line breaks in a text cannot start a
+  command. The dialog and the notification are started without a shell.
+- The notification never contains a message's text, only that a message arrived
+  and from whom.
+
 ## 5. What this does not protect against
 
 - **A message enters a work session.** A session that reads a message has the
@@ -229,6 +244,8 @@ no longer exist.
 | T24 | `a2a read` with two unread messages, then `a2a read` again | The first prints both with the R2 label; the second prints nothing new |
 | T25 | A message arrives while `a2a watch` runs, then `a2a read` in a session | The log prints it once; `a2a read` prints it once, from the laptop |
 | T26 | A message arrives while `a2a watch` runs and nobody does anything | Nothing is sent and no agent is started |
+| T27 | A message with control characters: one that clears the screen, one that changes colour, one that reverses the text direction, and a line that looks like the R2 label | `a2a read` and `a2a watch` print none of the control characters; the fake label line carries the mark of a message line |
+| T28 | `a2a send` with a text full of quotation marks, backticks, `$(...)`, semicolons and line breaks; the same text arriving, with the notification on | The dialog shows the text unchanged, no command runs, and the text arrives unchanged |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

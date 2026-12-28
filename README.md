@@ -99,6 +99,9 @@ Without `a2a watch` running, `a2a read` fetches from the relay itself.
   else can send, and nobody can send under the other's name.
 - **Withheld:** a message that is not encrypted, was changed or is a repeat is
   never printed as a message. The owner is told.
+- **Text is only text:** control characters are removed on arrival, so a message
+  cannot clear the screen or imitate the label. The text is handed to the dialog
+  as data, so nothing in it can start a command.
 
 **Rule for both sides:** no client data, passwords or private information in any
 message. The dialog before sending is the moment to check that.

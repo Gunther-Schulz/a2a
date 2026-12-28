@@ -51,6 +51,25 @@ the trial.
 | P4 | **Works** | Each user can write only to their own topic and read only the other's. Everything else is refused: 403 with a valid token or none, 401 with a wrong or removed token. After one token was removed, the other person's still worked |
 | P7 | **Works on macOS and, with side B's own dialog instead of `zenity`, on Linux** (below) | The dialog opens from a program without a terminal, shows 16 KB in a box that scrolls, and closing it lets nothing through. In the last test by hand a click on Send gave "send", a click on Cancel and the Escape key gave "cancel", and Return did not close it. Two earlier tests by hand failed: the first with Send on the left, where Cancel is expected; the second, after that was fixed, for a reason we did not find. So `tests/by-hand/dialog.mjs` is to be run again with the finished `a2a send`. Not tried: whether a program with the macOS right to control other apps can click it |
 
+**P8 on side A's Mac** (2026-12-29, Claude Code 2.1.358, Sonnet 5.6, interactive
+sessions watched in a terminal; the start prompt was given at the start and no key
+was pressed). **The default session can work as planned:**
+
+- **Idle:** the command ended after 40 seconds. The session woke in the same
+  second, by itself, and repeated the printed line 3 seconds later.
+- **Busy:** the command ended in the middle of another command. The session was
+  told when that other command was done, 13 seconds later, repeated the line and
+  went on with its work.
+- **The notice does not contain the printed text**, only that the command ended
+  and the name of its output file. The session has to read that file.
+  `commands/a2a.md` says so.
+- **Time limit:** a session that ran without a terminal, through the Agent SDK,
+  was told "was stopped after reaching its background time limit", with the advice
+  not to restart a command that already had the longest limit. So it is right that
+  `a2a wait` ends by itself before. The interactive sessions did not stop a
+  command with a limit of 30 or 60 seconds within 74 and 95 seconds. Whether they
+  have a longer limit is still being tried.
+
 Also seen:
 
 - Asked for everything after an ID it does not know, ntfy returns every message it

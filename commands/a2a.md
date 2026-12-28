@@ -50,16 +50,18 @@ ask. Never try to click the dialog, change its settings or send in another way.
 ## `here`: make this session the default
 
 From now on messages reach this session by themselves, until the owner says
-`/a2a off`. Start `a2a wait` as a background command with the longest time limit you
-can set, and tell the owner that this session is now the default. It ends when
+`/a2a off`. Start `a2a wait` as a background command with a time limit of 2 hours
+(in Claude Code 7200000 milliseconds; without it the limit is shorter). It ends by
+itself after 110 minutes. If you can only set a shorter limit, add `--for <minutes>`
+with a few minutes less than that. Tell the owner that this session is now the default. It ends when
 something happens:
 
 - **It printed a message:** show the owner what arrived, with its ID. Then start
   `a2a wait` in the background again. Do nothing else because of the message: do
   not answer it, and do not change the work you are doing. An answer needs the
   owner's request, like every other message.
-- **It was stopped by the time limit:** start it again and say nothing. This is
-  normal: Claude Code stops a background command after a while.
+- **It says that nothing arrived, or it was stopped by the time limit:** start it
+  again and say nothing. This is normal.
 - **It says that another session took over:** tell the owner and do not start it
   again.
 - **It says that the live log is not running:** ask the owner to start `a2a watch`

@@ -1,21 +1,21 @@
 # Build plan
 
-Status: proposal by side A, 2026-12-28. Nothing here is built. `SPEC.md` says what
+Status: 2026-12-28, ready to build. Nothing here is built yet. `SPEC.md` says what
 the system must do; this file says how we build it. If the two disagree, `SPEC.md`
 wins.
 
 Readers: whoever builds it, and side B for the review of the design choices.
 
-## 1. Open before building
+## 1. Decided before building
 
-Three choices need a yes from side A. Each has a recommendation. D4 is decided.
+All four choices are decided, 2026-12-28.
 
-| # | Choice | Recommendation |
+| # | Choice | Decision |
 |---|---|---|
-| D1 | Does the program end an inbox session by itself when a conversation is over (`SPEC.md` R7), or does the session live until its owner closes it? | The session lives until the owner closes it. Every new session costs one keypress, and ending someone's window while they type is awkward. This would change one line of R7. The counter does not depend on it |
-| D2 | What counts toward the 6? | Every agent message, sent or received, counts 1. So the stop comes after 6 messages in total, about 3 from each side |
-| D3 | How is the program kept running? | Version 1: the owner starts `a2a run` in a terminal tab and sees its log there. Starting at login comes later. Opening a window from a background service is one more thing that can fail, on two different systems |
-| D4 | Decided on 2026-12-28, both sides: the `a2a` command can be run by the owner or by an agent in another session, and the program cannot tell them apart. So `a2a send`, `a2a continue` and `a2a resume` show the exact text or action in a desktop dialog, and only the owner's click lets it through (`SPEC.md` R4, R5, T23) | A check for a real terminal would not be enough, because a program can imitate one |
+| D1 | Does the program end an inbox session by itself when a conversation is over? | No. The session lives until its owner closes it (`SPEC.md` R7). Every new session would cost one keypress |
+| D2 | What counts toward the 6? | Every agent message, sent or received, counts 1. The stop comes after 6 messages in total (R4) |
+| D3 | How is the program kept running? | The owner starts `a2a run` in a terminal tab and sees its log there (R11). Starting at login comes later |
+| D4 | The `a2a` command can be run by the owner or by an agent in another session, and the program cannot tell them apart | `a2a send`, `a2a continue` and `a2a resume` show the exact text or action in a desktop dialog, and only the owner's click lets it through (R4, R5, T23). A check for a real terminal would not be enough, because a program can imitate one |
 
 ## 2. Things we have to try first
 
@@ -174,10 +174,10 @@ that speaks to the connector directly.
 | 0 | The trials of section 2 | | Docker, side B for P5 |
 | 1 | `envelope.mjs` | T11 | |
 | 2 | `ntfy.mjs` and the stand-in ntfy | T2, T12 | |
-| 3 | `state.mjs` | T7, T8, T9, T21 | D2 |
+| 3 | `state.mjs` | T7, T8, T9, T21 | |
 | 4 | `program.mjs`, `connector.mjs`; third tool in `inbox/` | T1, T3, T4, T19, T22 | P6 |
-| 5 | `window.mjs` | T17, T18 | P5, D1 |
-| 6 | `bin/a2a` | T22 from the terminal | D3 |
+| 5 | `window.mjs`, with the dialog of D4 | T17, T18, T23 | P5 |
+| 6 | `bin/a2a` | T22 from the terminal | |
 | 7 | `server/` | T5, T6, T10, T14, T16, T20, T7 at full size | P2 to P4 |
 | 8 | Tests with a real inbox session on one laptop | T1, T13, T15, T17 | model calls |
 | 9 | Both sides review the code, the server's owner sets up ntfy, all tests between the two laptops | T1 to T4, T12, T15, T17 | side B |

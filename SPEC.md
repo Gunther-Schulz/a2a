@@ -119,6 +119,8 @@ ntfy comes from its documentation; it has not been run by us yet.
 ### R4. Message limits, enforced by each laptop's program
 - Stop after 6 messages in a row between two agents without a person stepping
   in. A person continues with `a2a continue`.
+- Every agent message counts 1, whether the laptop sent or received it. So the
+  stop comes after 6 messages in total, about 3 from each side.
 - Only a person resets the counter, with `a2a continue` or `a2a send` on their
   own laptop. Nothing else does: not a new inbox session, a quiet period, a pause
   and resume, or a restart of the program or the laptop. The program keeps the
@@ -183,9 +185,10 @@ ntfy comes from its documentation; it has not been run by us yet.
   fails there when the isolation options are removed. Side B's laptop is untested.
 - Limit: the check starts the session without a terminal. A session in a terminal
   may have small additions built into Claude Code.
-- The program starts a fresh inbox session when a conversation ends: at the stop
-  after 6, or after a quiet period. Nothing from an old conversation carries over.
-- A fresh session does not reset the counter of R4. After the stop, a new session
+- An inbox session lives until its owner closes it. The program never ends one.
+  Until then the agent can see earlier conversations with the other side in that
+  window. Closing the window starts clean.
+- A new session does not reset the counter of R4. After the stop, a new session
   delivers nothing until a person continues.
 
 ### R8. Encryption
@@ -222,6 +225,8 @@ ntfy comes from its documentation; it has not been run by us yet.
   or project names.
 
 ### R11. Running the relay
+- On each laptop the owner starts the program with `a2a run` in a terminal tab
+  and sees its log there. While it is not running, messages wait on the server.
 - ntfy runs unchanged from its published image, with a fixed version.
 - Security updates of ntfy are installed promptly. The server's owner does this
   and tells the other side.
@@ -387,7 +392,6 @@ Wishes for later, not in version 1:
 | The relay stores only the hash of a token | ntfy keeps tokens in its own user database | We run ntfy unchanged |
 | The owner opens the inbox session | The program opens the window when a message arrives; the owner presses one key | The owner does not have to notice a message and start anything. Claude Code still asks for the key at every start |
 | No way to start a conversation was written down | `a2a send "text"` in the terminal, or the `send` tool in the inbox session | The inbox agent could only confirm and reply |
-| One session until the owner closes it | A fresh session per conversation | Nothing from an old conversation carries over |
 
 Looked at and left out: an A2A wrapper that starts Claude for each call
 ([a2a-wrapper](https://github.com/shashikanth-gs/a2a-wrapper)). According to its

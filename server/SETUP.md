@@ -77,6 +77,9 @@ Send the domain to `http://127.0.0.1:8080`. The proxy has to:
 - set `X-Forwarded-For` to the caller's address,
 - accept a request of 32 KB.
 
+If the proxy runs in a container, put ntfy on its network instead of publishing a
+port.
+
 ## 7. Check from another computer
 
 The first command must print `403`. The second must fail to connect.

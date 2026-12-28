@@ -1,8 +1,8 @@
 # a2a: messages between two people's agents
 
 Status: 2026-12-28, after side B's second review. Side B agreed to ntfy, https and
-the stop after 6; section 10 lists what changed since 2026-12-24. No question is
-open. Only a test of the inbox session exists (`inbox/`); nothing else is built.
+the stop after 6; section 10 lists what changed since 2026-12-24. One question is
+open for side B (question 1). Only a test of the inbox session exists (`inbox/`); nothing else is built.
 
 ## 1. Goal
 
@@ -28,6 +28,7 @@ groups, more than two people, shared live sessions, agents other than Claude Cod
 | Message text is encrypted on the laptops, with sender, recipient, time and message ID bound to it | Decided ([#3](https://github.com/happyhackerbird/a2a/issues/3)) |
 | Stop after 6 back-and-forth messages, reset only by a person; no hourly limit | Decided |
 | A person starts a conversation with `a2a send "text"` (R13) | Decided |
+| A conversation can also be started from the inbox session, with a third tool `send` that never resets the counter (R13) | Decided by side A, see question 1 |
 | No A2A wrapper ([a2a-wrapper](https://github.com/shashikanth-gs/a2a-wrapper)) in version 1 | Decided by side A, see section 10 |
 
 ## 3. How it works
@@ -49,7 +50,7 @@ The parts on each laptop:
   with the options in `inbox/options.zsh`.
 - **Connector:** a small MCP server that Claude Code starts with the inbox
   session. It passes messages from the program into the session and answers back.
-  Its only tools are `confirm` and `reply`.
+  Its only tools are `confirm`, `reply` and `send`.
 
 One message from B to A:
 
@@ -120,6 +121,9 @@ ntfy comes from its documentation; it has not been run by us yet.
   own laptop. Nothing else does: not a new inbox session, a quiet period, a pause
   and resume, or a restart of the program or the laptop. The program keeps the
   counter in a file, not in the session.
+- A message sent from the inbox session counts like any agent message and never
+  resets the counter, even if the owner typed it there. The program cannot tell
+  who wrote it.
 - A laptop resets its counter only for its own owner. It cannot know whether a
   person or an agent wrote on the other side, so a message from there never
   resets it.
@@ -137,7 +141,8 @@ ntfy comes from its documentation; it has not been run by us yet.
   once. Waiting messages are kept.
 - Each person has their own pause. Messages flow only when neither is set, so
   one person cannot undo the other's pause.
-- The agents have no access to pause, resume, continue or send.
+- The agents cannot run the `a2a` command, so they cannot pause, resume or
+  continue.
 
 ### R6. Readable history
 - The program keeps both sides' messages on the laptop, readable only by its
@@ -225,10 +230,17 @@ ntfy comes from its documentation; it has not been run by us yet.
   R2, R4, R5, R7 and R8 apply to every agent.
 
 ### R13. Starting a conversation
-- The inbox agent can only confirm and reply, so it cannot start a conversation.
-  A person does that in their own terminal with `a2a send "text"`.
-- The text goes through the same encryption, pause and limits as an agent's
-  message. On the other side it is shown with the label from R2 like any message.
+There are two ways. Both go through the same encryption, pause and limits, and
+both are shown on the other side with the label from R2.
+
+- **In the terminal:** a person runs `a2a send "text"`. This resets the counter
+  (R4), because only a person can run it.
+- **In the inbox session:** the owner opens it with `a2a inbox`, or uses one that
+  is open, and types what to ask. The agent sends it with the `send` tool. This
+  counts toward the 6 and does not work after the stop until a person runs
+  `a2a continue`.
+- The `send` tool reaches the same single recipient as `reply`. It only removes
+  the need for a message to answer.
 - The answer arrives in the sender's inbox session.
 - Sending from a work session is not part of version 1.
 
@@ -290,7 +302,7 @@ Each test must first be seen to fail with the protection it checks removed.
 | T19 | Session never confirms a message | Offered again, then the owner is told |
 | T20 | Message stored on the server for more than 7 days | Gone from ntfy's stored data |
 | T21 | After the stop after 6: new inbox session, quiet period, pause and resume, restart of the program | Still stopped, until a person runs `a2a continue` |
-| T22 | `a2a send "text"` by a person; the same attempted from inside the inbox session | The first arrives on the other side with the R2 label; the second is not possible |
+| T22 | `a2a send "text"` by a person; a message started from the inbox session with `send`, before and after the stop after 6 | The first arrives with the R2 label and resets the counter. The second arrives and counts toward the 6. After the stop it is refused with a reason |
 
 T1 to T4, T12, T15 and T17 must also be run between the two real laptops.
 
@@ -305,14 +317,16 @@ T1 to T4, T12, T15 and T17 must also be run between the two real laptops.
    (`--channels`) can be used for our connector, which would remove the warning.
 3. Both sides agree on this document.
 4. Build the program, the connector and the `a2a` command, with tests on one
-   laptop against a local ntfy.
+   laptop against a local ntfy. The files in `inbox/` still know two tools; they
+   get the third, and T15 is run again with it.
 5. Both sides review the code.
 6. The server's owner sets up ntfy from a written command list.
 7. Run all tests with harmless messages. First topic: the bridge itself.
 
 ## 9. Open questions
 
-None at the moment.
+1. Side B: is the third tool `send` acceptable (R13)? It lets the owner start a
+   conversation by typing into the inbox session. It never resets the counter.
 
 Answered by side A on 2026-12-28: `a2a send "text"` is the way a person starts a
 conversation (R13), as side B proposed.
@@ -339,7 +353,7 @@ Wishes for later, not in version 1:
 | The relay deletes single messages for both sides | Server: everything gone after 7 days. Laptop: each side deletes its own history | ntfy cannot reliably wipe a single message |
 | The relay stores only the hash of a token | ntfy keeps tokens in its own user database | We run ntfy unchanged |
 | The owner opens the inbox session | The program opens the window when a message arrives; the owner presses one key | The owner does not have to notice a message and start anything. Claude Code still asks for the key at every start |
-| No way to start a conversation was written down | `a2a send "text"`, by a person only | The inbox agent can only confirm and reply |
+| No way to start a conversation was written down | `a2a send "text"` in the terminal, or the `send` tool in the inbox session | The inbox agent could only confirm and reply |
 | One session until the owner closes it | A fresh session per conversation | Nothing from an old conversation carries over |
 
 Looked at and left out: an A2A wrapper that starts Claude for each call

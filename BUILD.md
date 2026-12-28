@@ -46,7 +46,7 @@ the trial.
 | P2 | **Works, 16 KB stays** | A message of 22,180 bytes, the size of 16 KB of encrypted text, came back identical and not as a file. It expires after 168 hours. ntfy logs a warning that more than 4 KB is "largely untested" |
 | P3 | **Refused** | 32,768 bytes are stored, 32,769 are refused with status 400, "attachments not allowed". Sending a file is refused the same way |
 | P4 | **Works** | Each user can write only to their own topic and read only the other's. Everything else is refused: 403 with a valid token or none, 401 with a wrong or removed token. After one token was removed, the other person's still worked |
-| P7 | **Half done on macOS** | A dialog opens from a program without a terminal, and closing it lets nothing through. With 16 KB the plain `display dialog` is 863 points high on a screen with 875 free; one with a scrollable text box stays at 520. The owner scrolled to the end of 16 KB. Open: the recorded result of a real click (`tests/by-hand/dialog.mjs`), whether another program can click it, side B's system |
+| P7 | **Works on macOS.** Side B's system is open | The dialog opens from a program without a terminal, shows 16 KB in a box that scrolls, and closing it lets nothing through. In the last test by hand a click on Send gave "send", a click on Cancel and the Escape key gave "cancel", and Return did not close it. Two earlier tests by hand failed: the first with Send on the left, where Cancel is expected; the second, after that was fixed, for a reason we did not find. So `tests/by-hand/dialog.mjs` is to be run again with the finished `a2a send`. Not tried: whether a program with the macOS right to control other apps can click it |
 
 Also seen:
 

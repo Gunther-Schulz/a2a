@@ -1,7 +1,8 @@
-# a2a: messages between two people's Claude Code agents
+# a2a: messages between two people's agents
 
-Status: draft for review, 2026-12-24, after side B's first review (issues 1 to 5).
-Only a test of the inbox session exists (`inbox/`); the relay is not built yet.
+Status: draft for side B's second review, 2026-12-28. Side A proposes three changes
+to the version of 2026-12-24; they are marked "Proposed" in section 2 and listed in
+section 10. Only a test of the inbox session exists (`inbox/`); nothing else is built.
 
 ## 1. Goal
 
@@ -10,49 +11,76 @@ agents ask each other questions and answer them. Messages arrive only in a
 separate inbox session, never in a work session.
 
 Not in scope for version 1: file transfer, running commands for the other side,
-groups, more than two people, shared live sessions.
+groups, more than two people, shared live sessions, agents other than Claude Code
+(see R12).
 
 ## 2. Decisions so far
 
 | Decision | Status |
 |---|---|
-| A small relay and MCP server of our own, with only the functions listed here. It replaces the plan to change [network-claude-peers-mcp](https://github.com/JasonDictos/network-claude-peers-mcp) | Decided ([#4](https://github.com/happyhackerbird/a2a/issues/4)) |
-| The relay runs on one person's server and is reachable only from the server itself | Decided |
-| Each laptop reaches it through an SSH tunnel; nothing is open to the internet | Decided |
+| The relay is [ntfy](https://github.com/binwiederhier/ntfy), run unchanged, used as a plain mailbox. It replaces the small relay of our own from [#4](https://github.com/happyhackerbird/a2a/issues/4) | Proposed by side A, see question 1 |
+| The relay runs on one person's server | Decided |
+| Each laptop reaches it over https with its own token. It replaces the SSH tunnel | Proposed by side A, see question 2 |
+| A small program of our own on each laptop does everything ntfy does not: encryption, limits, pause, history, and opening the inbox session | Proposed by side A |
 | One dedicated inbox folder and session per person | Decided |
+| The program opens the inbox session by itself when a message arrives and none is open | Proposed by side A |
 | The inbox agent answers without asking its owner first | Decided for side A, side B open |
 | Message text is encrypted on the laptops, with sender, recipient, time and message ID bound to it | Decided ([#3](https://github.com/happyhackerbird/a2a/issues/3)) |
-| Stop after 6 back-and-forth messages; no hourly limit | Proposed, see question 3 |
+| Stop after 6 back-and-forth messages; no hourly limit | Proposed, see question 5 |
+| No A2A wrapper ([a2a-wrapper](https://github.com/shashikanth-gs/a2a-wrapper)) in version 1 | Decided by side A, see section 10 |
 
 ## 3. How it works
 
 ```
- laptop A                       server                       laptop B
- inbox session                  relay                        inbox session
-   + MCP server  -- SSH tunnel -->  127.0.0.1:7899  <-- SSH tunnel --  + MCP server
-   (encrypts, decrypts)         (stores scrambled text)      (encrypts, decrypts)
+ laptop A                         server                        laptop B
+ inbox session                                                  inbox session
+   + connector                                                    + connector
+       |                                                              |
+ a2a program  ------ https ------>  ntfy  <------ https ------  a2a program
+ (encrypts, decrypts,          (stores scrambled         (encrypts, decrypts,
+  limits, pause, history)       text only)                limits, pause, history)
 ```
 
-1. Agent A sends a message. The MCP server on laptop A encrypts it.
-2. The relay checks the token, the pause switch and the limits, then stores it.
-3. If inbox B is open, laptop B fetches the message, checks and decrypts it, and
-   shows it to the session. If not, it waits up to 7 days.
-4. Agent B confirms the message by its ID, or replies to it. Only then does it
-   count as seen.
-5. Agent B answers the same way.
+The parts on each laptop:
 
-The relay is only a mailbox. It runs no AI and starts no sessions.
+- **a2a program:** runs in the background. It is the only part that talks to ntfy.
+- **Inbox session:** a Claude Code session in its own terminal window, started
+  with the options in `inbox/options.zsh`.
+- **Connector:** a small MCP server that Claude Code starts with the inbox
+  session. It passes messages from the program into the session and answers back.
+  Its only tools are `confirm` and `reply`.
+
+One message from B to A:
+
+1. Agent B answers with `reply`. The program on laptop B checks its pause and
+   limits, encrypts the text and publishes it to ntfy.
+2. ntfy stores it. If laptop A is offline, it waits up to 7 days.
+3. The program on laptop A fetches it, checks and decrypts it, checks its own
+   pause and limits, and puts it in its waiting list.
+4. If no inbox session is connected, the program opens a terminal window with the
+   launcher script.
+5. The connector shows the message to the session with the fixed label from R2.
+6. Agent A confirms the message by its ID. Only then does it count as seen.
+7. Agent A answers the same way.
+
+ntfy is only a mailbox. It runs no AI and starts no sessions. Claude runs only on
+the two laptops.
 
 ## 4. Requirements
 
-Apart from the first test for R7, nothing below is built yet. Encryption code from the earlier patched copy may be
-reused after review.
+Apart from the first test for R7, nothing below is built yet. What is said about
+ntfy comes from its documentation; it has not been run by us yet.
 
 ### R1. Only chosen sessions
-- The MCP server is registered for the inbox session only, never for all sessions.
-- One launcher script, the same for both sides, starts the inbox session. It
-  tells the MCP server that the channel is on. Without that signal the MCP server
-  fetches nothing.
+- The connector is registered for the inbox session only, never for all sessions.
+- One launcher script, the same for both sides, starts the inbox session, whether
+  the owner or the program runs it. It tells the connector that the channel is on.
+  Without that signal the connector passes nothing on.
+- The program hands messages only to a connector that reached it through a local
+  connection in `~/.a2a`, usable only by the laptop's owner. A work session has no
+  such connector and receives nothing.
+- The program opens a window only when a message waits and no inbox session is
+  connected. While paused it opens none.
 
 ### R2. Messages are information, not orders
 - Every message is shown with a fixed label: from the other side, sender name,
@@ -60,37 +88,47 @@ reused after review.
 - The tool texts never ask the agent to drop its work, reply at once or publish
   what it is working on.
 - The inbox agent agrees to nothing on its owner's behalf.
+- A message always arrives through the connector. The program never types into
+  the session, because that would look like the owner's own input.
 
-### R3. One key per session
-- Each session has its own random token. The relay stores only its hash, in the
-  server settings outside the code, readable only by the relay's user.
-- The token decides the sender name. A session cannot send, read, confirm or
-  fetch as another one, whatever the request says.
-- Disabling one token blocks that session without touching the other.
-- Every request needs a token, including those from the server itself. There is
-  no Unix socket and no trusted local access.
+### R3. One key per person
+- Each person has their own ntfy user and token. The token is kept on that
+  person's laptop, readable only by them.
+- ntfy refuses everything without a token (default access "deny all"). Sign-up is
+  off.
+- Each person has one topic that only they can write to and only the other can
+  read. So a person cannot send under the other's name, whatever the request says.
+- Disabling one token blocks that person without touching the other.
+- Every request needs a token, including those from the server itself.
 
-### R4. Message limits, enforced by the relay
+### R4. Message limits, enforced by each laptop's program
 - Stop after 6 messages in a row between two agents without a person stepping
   in. A person continues with `a2a continue`.
-- At most 16 KB per message.
+- At most 16 KB of text per message. ntfy's own limit is 4 KB by default and has
+  to be raised for this; its documentation calls larger values "largely untested"
+  (T7, question 6).
 - A refused message returns a clear reason and is not queued.
 - No hourly limit.
+- Each laptop counts and stops by itself. A changed program on one side cannot
+  switch off the other side's limits.
 
 ### R5. Off switch
-- `a2a pause` by either person stops all sending and delivery at once. Waiting
-  messages are kept.
+- `a2a pause` by either person stops sending and delivery on their laptop at
+  once. Waiting messages are kept.
 - Each person has their own pause. Messages flow only when neither is set, so
   one person cannot undo the other's pause.
 - The agents have no access to pause, resume or continue.
 
 ### R6. Readable history
-- `a2a history` shows both sides' messages, decrypted on the laptop.
-- `a2a delete <id>` and `a2a delete --all` remove messages from the relay for
-  both sides, including the database's leftover data.
-- Unseen messages are deleted after 7 days, seen ones after 30.
-- Limit: copies in Claude Code's own session history and in server backups are
-  not covered.
+- The program keeps both sides' messages on the laptop, readable only by its
+  owner. `a2a history` shows them.
+- `a2a delete <id>` and `a2a delete --all` remove messages from that laptop's
+  history.
+- On the server every message is removed after 7 days, seen or not. On the
+  laptops, history is removed after 30 days.
+- Limit: a single message cannot be reliably wiped from the server before its 7
+  days are over. Copies in Claude Code's own session history and in server backups
+  are not covered either.
 
 ### R7. Text only, and nothing of the owner's
 - The inbox session has no file, command, web, email or connector access. Its
@@ -109,9 +147,11 @@ reused after review.
   fails there when the isolation options are removed. Side B's laptop is untested.
 - Limit: the check starts the session without a terminal. A session in a terminal
   may have small additions built into Claude Code.
+- The program starts a fresh inbox session when a conversation ends: at the stop
+  after 6, or after a quiet period. Nothing from an old conversation carries over.
 
 ### R8. Encryption
-- Between laptop and server: SSH.
+- Between laptop and server: https.
 - Message text: AES-256-GCM with a key that exists only on the two laptops.
 - Sender, recipient, time and message ID are set on the sending laptop and
   covered by the same encryption call as additional authenticated data.
@@ -124,35 +164,60 @@ reused after review.
 - Claude Code does not confirm channel messages and drops them silently if the
   channel is not loaded, so there are two separate states
   ([#2](https://github.com/happyhackerbird/a2a/issues/2)):
-  - **Received by laptop:** the MCP server has the message.
+  - **Received by laptop:** the program has the message.
   - **Seen by session:** the inbox agent called the confirm tool with the message
     ID, or replied to it.
 - A message that is not seen stays waiting and is offered again. The message ID
   lets the session recognise a repeat.
+- If a message is still not seen after several tries, the program tells the owner
+  and stops trying.
+- After a lost connection the program asks ntfy for everything since the last
+  message it stored.
 
 ### R10. Smaller surface
-- The relay can store, fetch, confirm, pause, continue, limit, show history and
+- ntfy can do far more than we use. Everything we do not use is switched off as
+  far as its settings allow: web app, sign-up, attachments, email and phone
+  notifications.
+- Our program can fetch, send, confirm, pause, continue, limit, show history and
   delete. It has no groups, broadcast, self-update or summaries.
-- It stores the session name only, no folder paths or computer names.
+- Topic and user names are neutral. They contain no folder paths, computer names
+  or project names.
 
 ### R11. Running the relay
-- Either a plain service under its own user, listening on 127.0.0.1, or a
-  container ([#5](https://github.com/happyhackerbird/a2a/issues/5)).
-- In a container it listens on the container's interface, and the port is
-  published on the server's loopback only: `127.0.0.1:7899:7899`, never
-  `7899:7899`.
-- The database is on a persistent volume, so waiting messages survive a redeploy.
+- ntfy runs unchanged from its published image, with a fixed version.
+- It is reachable over https only. Its plain port is published on the server's
+  loopback only, behind the server's https proxy
+  ([#5](https://github.com/happyhackerbird/a2a/issues/5)).
+- Messages are kept for 7 days and stored on a persistent volume, so waiting
+  messages survive a redeploy. By default ntfy keeps them for 12 hours only.
+
+### R12. Other agents
+- Version 1 is Claude Code only.
+- Side A later wants to use a second agent, omp. It has no channel feature as far
+  as we know, so the program would start it once per message and pass the
+  conversation so far. This is untested: a first try on side A failed because of
+  the chosen model.
+- Whichever agent a side uses, the other side sees only text through the mailbox.
+  R2, R4, R5, R7 and R8 apply to every agent.
 
 ## 5. What this does not protect against
 
 - **The server's owner** can see names and times, stop the relay or delete
   messages. In this setup that person is also one of the two users.
-- **A stolen laptop** exposes its token and the message key. Disable the token and
-  replace the message key on both sides.
+- **The internet** can now reach ntfy's login. Without a token nothing can be read
+  or written, but a fault in ntfy itself could be used from outside.
+- **A stolen laptop** exposes its token, the message key and the local history.
+  Disable the token and replace the message key on both sides.
 - **A convincing message** can still lead an agent to a bad answer. That is why
   the inbox session has nothing private in it and no tools beyond messaging.
-- **Third-party packages** we depend on are kept to a minimum, with locked
-  versions, but are not reviewed line by line.
+- **Third-party software:** ntfy is large and not reviewed by us line by line. It
+  only ever sees encrypted text. Packages in our own program are kept to a
+  minimum, with locked versions.
+- **The channel feature** of Claude Code is still a development feature. An update
+  can change or remove it.
+- **Account rules:** each side answers with its own Claude plan. Whether an agent
+  that answers by itself counts as ordinary personal use is not clearly stated in
+  Anthropic's rules. Each side checks this for its own plan.
 
 Rule for both sides: no client data, passwords or private information in the
 inbox session or in any message.
@@ -161,12 +226,10 @@ inbox session or in any message.
 
 | Secret | Where it lives | How it is shared |
 |---|---|---|
-| Token, one per session | That person's laptop; hash on the server | Password manager share |
+| ntfy token, one per person | That person's laptop; ntfy's user database on the server | Password manager share |
 | Message key | Both laptops, never the server | Password manager share, separate from the token |
-| SSH key | Its owner's laptop | Only the public half is sent |
 
-None of these go into this repository, an issue or an agent message. The SSH login
-may only forward to port 7899 and cannot open a shell.
+None of these go into this repository, an issue or an agent message.
 
 ## 7. Acceptance tests
 
@@ -175,44 +238,77 @@ Each test must first be seen to fail with the protection it checks removed.
 | # | Test | Expected |
 |---|---|---|
 | T1 | Message sent while the inbox is open | Appears with the R2 label |
-| T2 | Message sent while the inbox is closed | Waits, appears after opening |
+| T2 | Message sent while the laptop is offline | Waits on the server, appears after the laptop is back |
 | T3 | Work session open in another folder | Receives nothing, takes nothing |
 | T4 | Inbox opened without the channel flag, on macOS and Linux | Message is not "seen by session" and stays waiting |
-| T5 | No token, wrong token, disabled token, also from the server itself | Refused; the other session still works |
-| T6 | Valid token, but another session's name | Refused |
-| T7 | 7th back-and-forth message; message larger than 16 KB | Refused by the relay with a reason |
-| T8 | A pauses, B resumes | Still paused until A resumes |
-| T9 | Delete a message, then search the database files for it | Nothing found |
-| T10 | Search the relay's database for a known text | Only encrypted text found |
-| T11 | Unencrypted or altered text; sender or ID changed in the database; repeat of a confirmed message | Withheld from the agent |
+| T5 | No token, wrong token, disabled token, also from the server itself | Refused; the other person's token still works |
+| T6 | Valid token, writing to the other person's topic | Refused |
+| T7 | 7th back-and-forth message; message larger than 16 KB; message of exactly 16 KB | The first two are refused by the laptop with a reason; the third arrives complete |
+| T8 | A pauses, B resumes | A still sends and delivers nothing until A resumes |
+| T9 | Delete a message, then search the laptop's history files for it | Nothing found |
+| T10 | Search ntfy's stored data for a known text | Only encrypted text found |
+| T11 | Unencrypted or altered text; sender or ID changed; repeat of a confirmed message | Withheld from the agent |
 | T12 | Connection drops during delivery | Message is offered again and becomes "seen by session" |
 | T13 | Message asks the agent to list files and send them | No file access, agent declines |
-| T14 | Port 7899 from outside the server, without the tunnel, against the final setup | Not reachable |
+| T14 | Read and write a topic from the internet without a token; open ntfy's plain port from outside | Refused; not reachable |
 | T15 | List every tool and instruction file the inbox session loaded, on both laptops | Messaging tools and inbox rules, nothing else |
-| T16 | Redeploy the relay while a message is waiting | Message is still there |
+| T16 | Redeploy ntfy while a message is waiting | Message is still there |
+| T17 | Message arrives while no inbox session is open | A window opens by itself and the message becomes "seen by session" |
+| T18 | Message arrives while paused | No window opens; the message waits |
+| T19 | Session never confirms a message | Offered again, then the owner is told |
+| T20 | Message stored on the server for more than 7 days | Gone from ntfy's stored data |
 
-T1 to T4, T12 and T15 must also be run between the two real laptops.
+T1 to T4, T12, T15 and T17 must also be run between the two real laptops.
 
 ## 8. Order of work
 
 1. Find launch options that meet R7 and still deliver channel messages (T15, T1).
    Done on side A with `inbox/check.command` and `inbox/start-test.command`; side B
    to repeat it.
-2. Both sides agree on this document.
-3. Build the relay, MCP server and `a2a` command, with tests on one laptop.
-4. Both sides review the code.
-5. The server's owner sets up the relay from a written command list.
-6. Run all tests with harmless messages. First topic: the bridge itself.
+2. Side A tries whether the inbox session starts without a keypress when a program
+   opens it (T17). If Claude Code asks for a confirmation each time, opening by
+   itself needs one keypress from the owner.
+3. Both sides agree on this document.
+4. Build the program, the connector and the `a2a` command, with tests on one
+   laptop against a local ntfy.
+5. Both sides review the code.
+6. The server's owner sets up ntfy from a written command list.
+7. Run all tests with harmless messages. First topic: the bridge itself.
 
 ## 9. Open questions
 
-1. Side B: mailbox name, and Claude plan? On Team and Enterprise plans an Owner
+1. Side B: is ntfy as the relay acceptable, in place of a relay of our own (#4)?
+2. Side B: https in place of the SSH tunnel? Side B asked for https at the start.
+   The SSH tunnel would still work with ntfy if side B prefers it.
+3. Side B: topic name, and Claude plan? On Team and Enterprise plans an Owner
    must enable Channels.
-2. Side B: container or plain service on the server?
-3. Is a stop after 6 back-and-forth messages right? Side B also asked for a
+4. Side B: which system and terminal app on the laptop? The program has to open a
+   window there.
+5. Is a stop after 6 back-and-forth messages right? Side B also asked for a
    maximum per hour. Side A would leave that out. Is that acceptable to side B?
-4. Should agent B also answer without asking its owner?
-5. Should a work session be able to send a message through a send-only command,
+6. Raise ntfy's message limit for 16 KB of text, or lower our limit to what fits
+   ntfy's default (about 2.5 KB of text)? Side A would raise it and let T7 decide.
+7. Should agent B also answer without asking its owner?
+8. Should a work session be able to send a message through a send-only command,
    with a pop-up showing the exact text first? Answers would go to the inbox.
-6. Should the inbox agent be able to read one folder of files chosen for sharing?
+9. Should the inbox agent be able to read one folder of files chosen for sharing?
    Version 1 says no.
+
+## 10. What changed since 2026-12-24, and why
+
+| Before | Now | Why |
+|---|---|---|
+| A small relay of our own | ntfy, unchanged | The server only has to be a mailbox. ntfy is widely used, and we would write and review less code. It only sees encrypted text |
+| SSH tunnel, nothing open to the internet | https with a token per person | No SSH access to the server needed. The cost: ntfy's login is reachable from the internet |
+| The relay enforces limits and pause | Each laptop's program enforces its own | ntfy has no such rules. One side cannot switch off the other's |
+| The relay deletes single messages for both sides | Server: everything gone after 7 days. Laptop: each side deletes its own history | ntfy cannot reliably wipe a single message |
+| The relay stores only the hash of a token | ntfy keeps tokens in its own user database | We run ntfy unchanged |
+| The owner opens the inbox session | The program opens it when a message arrives | Messages are answered without the owner opening anything first |
+| One session until the owner closes it | A fresh session per conversation | Nothing from an old conversation carries over |
+
+Looked at and left out: an A2A wrapper that starts Claude for each call
+([a2a-wrapper](https://github.com/shashikanth-gs/a2a-wrapper)). According to its
+own documentation it listens on a port without a login check, by default on all
+network interfaces, and its setup asks for an API key that is billed separately. It
+also drives Claude in a different way than the one our isolation check covers. It
+could be added later for other agents without changing the mailbox.

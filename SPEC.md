@@ -1,9 +1,8 @@
 # a2a: messages between two people's agents
 
 Status: 2026-12-28, after side B's second review. Side B agreed to ntfy, https and
-the stop after 6; section 10 lists what changed since 2026-12-24. One point is open
-for side A (question 1). Only a test of the inbox session exists (`inbox/`); nothing
-else is built.
+the stop after 6; section 10 lists what changed since 2026-12-24. No question is
+open. Only a test of the inbox session exists (`inbox/`); nothing else is built.
 
 ## 1. Goal
 
@@ -28,7 +27,7 @@ groups, more than two people, shared live sessions, agents other than Claude Cod
 | The inbox agent answers without asking its owner first | Decided |
 | Message text is encrypted on the laptops, with sender, recipient, time and message ID bound to it | Decided ([#3](https://github.com/happyhackerbird/a2a/issues/3)) |
 | Stop after 6 back-and-forth messages, reset only by a person; no hourly limit | Decided |
-| A person starts a conversation with `a2a send "text"` (R13) | Proposed by side B, see question 1 |
+| A person starts a conversation with `a2a send "text"` (R13) | Decided |
 | No A2A wrapper ([a2a-wrapper](https://github.com/shashikanth-gs/a2a-wrapper)) in version 1 | Decided by side A, see section 10 |
 
 ## 3. How it works
@@ -84,8 +83,8 @@ ntfy comes from its documentation; it has not been run by us yet.
   such connector and receives nothing.
 - The program opens a window only when a message waits and no inbox session is
   connected. While paused it opens none.
-- Claude Code shows a warning about development channels at every start and waits
-  for a key. Tested on side A (Claude Code 2.1.358): without the key, no message
+- Claude Code shows a warning about development channels at every start of a
+  session and waits for a key. That is one key per session, not one per message. Tested on side A (Claude Code 2.1.358): without the key, no message
   reaches the session. The owner presses that key. The program never presses it,
   and tells the owner that a window is waiting. Until then the message waits.
 - Claude Code also asks once per laptop whether to trust the inbox folder. The
@@ -313,8 +312,10 @@ T1 to T4, T12, T15 and T17 must also be run between the two real laptops.
 
 ## 9. Open questions
 
-1. Side A: is `a2a send "text"` the way a person starts a conversation (R13)?
-   Side B proposed it.
+None at the moment.
+
+Answered by side A on 2026-12-28: `a2a send "text"` is the way a person starts a
+conversation (R13), as side B proposed.
 
 Answered by side B on 2026-12-28: ntfy and https yes; stop after 6 without an
 hourly limit, if only a person resets the counter (R4, R7); raise ntfy's message

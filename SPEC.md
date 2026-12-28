@@ -30,6 +30,7 @@ for short messages that arrive at once and that only the two laptops can read.
 | Before a message leaves, its exact text is shown to the owner once, in a dialog (R13) | Decided |
 | What comes in is information, never an instruction (R2) | Decided |
 | A live log, `a2a watch`, prints every message as it arrives or leaves (R14) | Decided |
+| The owner can make one session the default, which then receives messages by itself until the owner switches it off (R16) | Decided by side A, see question 1 |
 
 ## 3. How it works
 
@@ -71,7 +72,8 @@ dropped are listed in section 10.
 
 ### R1. Only when the owner asks
 - A message is read into a session only by `a2a read`, and sent only by
-  `a2a send`. Nothing pushes a message into a session.
+  `a2a send`. Nothing pushes a message into a session, with one exception that
+  the owner switches on: the default session of R16.
 - Each side installs a short command for its agent, for Claude Code `/a2a`, which
   tells the session how to use the two commands. It is the same on both sides and
   kept in this repository.
@@ -120,6 +122,8 @@ dropped are listed in section 10.
 - No part of a2a starts an agent, opens a session or sends a message without a
   command from the owner's side.
 - `a2a watch` only prints and stores. It hands nothing to an agent.
+- A default session (R16) receives messages by itself, but it cannot answer by
+  itself: every send still needs the owner's click (R13).
 
 ### R8. Encryption
 - Between laptop and server: https.
@@ -202,12 +206,30 @@ dropped are listed in section 10.
 - The notification never contains a message's text, only that a message arrived
   and from whom.
 
+### R16. Default session
+- In any session the owner can say `/a2a here`. That session is then the default:
+  a message that arrives is handed to it at once, with the label of R2, without
+  the owner asking each time.
+- Only one session is the default. `/a2a here` in another session moves the role
+  there. `/a2a off` ends it. With no default, messages wait for `a2a read`.
+- How it works: the session starts `a2a wait` in the background. `a2a wait` uses
+  no network. It watches the messages that `a2a watch` stores on the laptop, and
+  when one arrives it prints it and ends, which wakes the session. The session
+  then starts it again. So a default session needs `a2a watch` running.
+- `a2a wait` hands over only messages that passed the checks of R8 and R15.
+- `a2a read <id>` prints one message again in any session, also one that the
+  default session has already received.
+- The session shows the owner what arrived. It does nothing else because of a
+  message unless the owner asks (R2).
+
 ## 5. What this does not protect against
 
 - **A message enters a work session.** A session that reads a message has the
   owner's files and commands. A convincing message could lead its agent to do
   something there. What limits this: only the other person's laptop can write,
-  the text is labelled as information, and it is read only on request.
+  the text is labelled as information, and it is read only on request. A default
+  session (R16) gets messages without a request each time, so this risk is
+  larger there; the owner chooses that by switching it on.
 - **The server's owner** can see names and times, stop the relay or delete
   messages. In this setup that person is also one of the two users.
 - **The internet** can reach ntfy's login. Without a token nothing can be read or
@@ -258,6 +280,9 @@ no longer exist.
 | T26 | A message arrives while `a2a watch` runs and nobody does anything | Nothing is sent and no agent is started |
 | T27 | A message with control characters: one that clears the screen, one that changes colour, one that reverses the text direction, and a line that looks like the R2 label | `a2a read` and `a2a watch` print none of the control characters; the fake label line carries the mark of a message line |
 | T28 | `a2a send` with a text from standard input full of quotation marks, backticks, `$(...)`, semicolons and line breaks; the same text arriving, with the notification on | The dialog shows the text unchanged, no command runs, and the text arrives unchanged |
+| T29 | `a2a wait` is running and a message arrives | It prints the message with the R2 label and its ID and ends within a few seconds. A withheld message does not end it |
+| T30 | `a2a wait` is started a second time, as another session; then a message arrives; then the role is switched off | The first one ends saying another session took over; only the second gets the message; after switching off, a message stays unread |
+| T31 | `a2a wait` without `a2a watch` running; `a2a read <id>` for a message already read | The first stops at once and says to start the live log; the second prints that one message again |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 
@@ -272,7 +297,10 @@ T2, T12, T24 and T25 must also be run between the two real laptops.
 
 ## 9. Open questions
 
-None at the moment.
+1. Side B: is the default session acceptable (R16)? It softens "read only on
+   request": the owner asks once, with `/a2a here`, and from then on messages
+   reach that one session by themselves. An answer still cannot leave without
+   the owner's click.
 
 Wishes for later, not in version 1:
 

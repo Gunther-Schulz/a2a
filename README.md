@@ -25,6 +25,7 @@ Both laptops are built the same.
 | **`a2a read`** | Prints the unread messages, each labelled as coming from the other side |
 | **`a2a watch`** | A live log in a terminal tab. It prints every message as it arrives or leaves and can show a notification. It hands nothing to an agent |
 | **Agent sessions** | Any agent that can run a command. For Claude Code a short command, `/a2a`, tells the session how to use `read` and `send` |
+| **`/a2a here`** | Makes one session the default: messages reach it by themselves until `/a2a off`. Underneath, the session runs `a2a wait`, which listens on the laptop and wakes the session when a message arrives |
 | **Also** | `a2a history`, `a2a delete`, `a2a keygen` |
 
 Every chart below reads the same way: one laptop on each side, the relay in the
@@ -86,6 +87,17 @@ sequenceDiagram
 ```
 
 Without `a2a watch` running, `a2a read` fetches from the relay itself.
+
+## A default session
+
+Type `/a2a here` in any session, also one that has been open for hours. From then
+on a message is handed to that session the moment it arrives, labelled as coming
+from the other side. `/a2a here` in another session moves the role there, and
+`/a2a off` ends it. Only one session is the default at a time, and it needs
+`a2a watch` running.
+
+The default session can receive by itself, but it cannot answer by itself: every
+message that leaves still shows you its text first.
 
 ## What always applies
 

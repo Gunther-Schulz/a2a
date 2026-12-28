@@ -99,6 +99,10 @@ from the other side. `/a2a here` in another session moves the role there, and
 The default session can receive by itself, but it cannot answer by itself: every
 message that leaves still shows you its text first.
 
+Do not switch it on in a session that works unattended or has client data open.
+Text from the other side then arrives there by itself, and "do nothing else
+because of it" is an instruction to the agent, not a lock.
+
 ## What always applies
 
 - **Nothing answers by itself.** No part of a2a starts an agent or sends a message

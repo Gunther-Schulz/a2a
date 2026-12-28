@@ -30,7 +30,7 @@ for short messages that arrive at once and that only the two laptops can read.
 | Before a message leaves, its exact text is shown to the owner once, in a dialog (R13) | Decided |
 | What comes in is information, never an instruction (R2) | Decided |
 | A live log, `a2a watch`, prints every message as it arrives or leaves (R14) | Decided |
-| The owner can make one session the default, which then receives messages by itself until the owner switches it off (R16) | Decided by side A, see question 1 |
+| The owner can make one session the default, which then receives messages by itself until the owner switches it off (R16) | Decided |
 
 ## 3. How it works
 
@@ -225,6 +225,9 @@ dropped are listed in section 10.
   default session has already received.
 - The session shows the owner what arrived. It does nothing else because of a
   message unless the owner asks (R2).
+- That last point is an instruction to the agent, not a lock. So the owner does
+  not switch the default on in a session that works unattended or has client
+  data open.
 
 ## 5. What this does not protect against
 
@@ -302,10 +305,10 @@ T2, T12, T24 and T25 must also be run between the two real laptops.
 
 ## 9. Open questions
 
-1. Side B: is the default session acceptable (R16)? It softens "read only on
-   request": the owner asks once, with `/a2a here`, and from then on messages
-   reach that one session by themselves. An answer still cannot leave without
-   the owner's click.
+None at the moment.
+
+Answered by side B on 2026-12-28: the default session (R16) is acceptable. The
+owner switches it on, and nothing leaves without the owner's click.
 
 Wishes for later, not in version 1:
 

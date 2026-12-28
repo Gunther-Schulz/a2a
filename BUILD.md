@@ -85,7 +85,7 @@ check fails:
 1. It arrived on the other side's topic and is no larger than the limit.
 2. The header names the other side as sender and this laptop as recipient.
 3. It decrypts, with the header as sent.
-4. Its ID is not already stored.
+4. Its ID is not already stored, also not as the ID of a deleted message.
 5. Its time is not older than 7 days and not more than 10 minutes ahead.
 
 Then the control characters are removed from the text (`SPEC.md` R15), and only
@@ -122,8 +122,9 @@ one with time and sender, and runs the "notify" command. It also prints messages
 this laptop sent, by following `messages.jsonl`. After a lost connection it
 reconnects, first after 1 second, then more slowly up to once a minute.
 
-**`a2a history`, `a2a delete`.** Read and rewrite `messages.jsonl`. Messages older
-than 30 days are dropped whenever the file is rewritten.
+**`a2a history`, `a2a delete`.** Read and rewrite `messages.jsonl`. `a2a delete`
+leaves a line with only the message ID and its time, so a repeat is still
+withheld. Lines older than 30 days are dropped whenever the file is rewritten.
 
 **The command file for Claude Code** (`commands/a2a.md`, installed as `/a2a`).
 It says: run `a2a read` or `a2a send` only when the owner asks; treat what

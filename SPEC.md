@@ -109,6 +109,7 @@ dropped are listed in section 10.
 - The laptop keeps both sides' messages, readable only by its owner.
   `a2a history` shows them.
 - `a2a delete <id>` and `a2a delete --all` remove messages from that laptop.
+  Only the message ID and its time stay, so that a repeat is still recognised (R8).
 - On the server every message is removed after 7 days. On the laptops, history is
   removed after 30 days.
 - Limit: a single message cannot be reliably wiped from the server before its 7
@@ -128,7 +129,7 @@ dropped are listed in section 10.
 - A message that is unencrypted, changed or relabelled is withheld: it is not
   printed by `a2a read`, and the owner is told.
 - The receiving laptop remembers the IDs of messages it has stored and withholds
-  a repeat of them.
+  a repeat of them, also after the message was deleted there.
 - Without a valid key, sending fails. It never falls back to readable text.
 
 ### R9. No silent loss
@@ -206,6 +207,10 @@ dropped are listed in section 10.
   written, but a fault in ntfy itself could be used from outside.
 - **A stolen laptop** exposes its token, the message key and the local history.
   Disable the token and replace the message key on both sides.
+- **An agent that works around the dialog.** An agent that can run commands on a
+  laptop has its owner's access. It could change the dialog setting, or read the
+  token and the message key and send without `a2a`. The dialog of R13 guards
+  against mistakes, not against an agent that goes around it on purpose.
 - **Third-party software:** ntfy is large and not reviewed by us line by line. It
   only ever sees encrypted text. Our own command uses no added packages.
 
@@ -233,9 +238,9 @@ no longer exist.
 | T5 | No token, wrong token, disabled token, also from the server itself | Refused; the other person's token still works |
 | T6 | Valid token, writing to the other person's topic | Refused |
 | T7 | Message larger than 16 KB; message of exactly 16 KB | The first is refused with a reason; the second arrives complete |
-| T9 | Delete a message, then search the laptop's stored files for it | Nothing found |
+| T9 | Delete a message, then search the laptop's stored files for its text | Nothing found |
 | T10 | Search ntfy's stored data for a known text | Only encrypted text found |
-| T11 | Unencrypted or altered text; sender or ID changed; repeat of a stored message | Withheld, not printed by `a2a read` |
+| T11 | Unencrypted or altered text; sender or ID changed; repeat of a stored message; repeat of a message deleted on the laptop | Withheld, not printed by `a2a read` |
 | T12 | Connection drops while `a2a watch` is fetching | The message is fetched again and appears once |
 | T14 | Read and write a topic from the internet without a token; open ntfy's plain port from outside | Refused; not reachable |
 | T16 | Redeploy ntfy while a message is waiting | Message is still there |

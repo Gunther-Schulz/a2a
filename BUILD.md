@@ -119,9 +119,15 @@ feed and tab, DEL, the C1 controls, and the Unicode characters that change text
 direction or are invisible formatting (U+200B to U+200F, U+202A to U+202E,
 U+2060 to U+2069, U+FEFF). A carriage return is removed too.
 
-A withheld message is noted in `messages.jsonl` with the reason and without its
-text, and the owner is told by `a2a watch` or by the next `a2a read`. It is never
-printed as a message.
+A message that fails check 1, 2, 3 or 5 is withheld: it is noted in
+`messages.jsonl` with the reason and without its text, and the owner is told by
+`a2a watch` or by the next `a2a read`. It is never printed as a message.
+
+A message that fails check 4 is a repeat and is skipped quietly, with no note and
+no word to the owner. Repeats are normal: ntfy v2.40.0, asked for everything
+after an ID, also returns other messages of the same second, and returns
+everything it has if it does not know the ID (found while building the ntfy
+client, 2026-12-28).
 
 ## 5. On the laptop
 

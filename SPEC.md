@@ -128,8 +128,10 @@ dropped are listed in section 10.
   covered by the same encryption call as additional authenticated data.
 - A message that is unencrypted, changed or relabelled is withheld: it is not
   printed by `a2a read`, and the owner is told.
-- The receiving laptop remembers the IDs of messages it has stored and withholds
-  a repeat of them, also after the message was deleted there.
+- The receiving laptop remembers the IDs of messages it has stored and skips a
+  repeat of them, also after the message was deleted there. A repeat is skipped
+  quietly, without telling the owner: ntfy hands out the same message more than
+  once in normal use, for example after a reconnect.
 - Without a valid key, sending fails. It never falls back to readable text.
 
 ### R9. No silent loss
@@ -240,7 +242,7 @@ no longer exist.
 | T7 | Message larger than 16 KB; message of exactly 16 KB | The first is refused with a reason; the second arrives complete |
 | T9 | Delete a message, then search the laptop's stored files for its text | Nothing found |
 | T10 | Search ntfy's stored data for a known text | Only encrypted text found |
-| T11 | Unencrypted or altered text; sender or ID changed; repeat of a stored message; repeat of a message deleted on the laptop | Withheld, not printed by `a2a read` |
+| T11 | Unencrypted or altered text; sender or ID changed; repeat of a stored message; repeat of a message deleted on the laptop | Not printed by `a2a read`. The owner is told about the first two, and not about the repeats |
 | T12 | Connection drops while `a2a watch` is fetching | The message is fetched again and appears once |
 | T14 | Read and write a topic from the internet without a token; open ntfy's plain port from outside | Refused; not reachable |
 | T16 | Redeploy ntfy while a message is waiting | Message is still there |

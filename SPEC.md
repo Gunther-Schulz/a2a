@@ -342,13 +342,22 @@ Wishes for later, not in version 1:
 - `a2a status`: one line with the number of waiting messages, the counter and the
   pause state, for a status line (side B).
 - A second agent, omp (side A, R12).
-- Sending from a work session through a send-only tool, with a dialog showing
-  the exact text first (side A).
+- Sending from a work session (side A). Sketch: the owner types `/a2a` there;
+  only then may that session use a send-only tool. Open: whether a dialog still
+  shows the exact text first. The text is written by an agent that knows the
+  owner's work, and section 5 forbids client data in any message.
 - Bringing the answer back into that work session (side A). Sketch: the program,
   not the inbox agent, hands over the one message that answers the question, by
   its ID. The work session fetches it with a tool; it arrives as a tool result
-  with the R2 label. Off unless a laptop's owner switches it on. This would change
-  the goal in section 1, "never in a work session", so both sides have to agree.
+  with the R2 label.
+- Letting a work session answer a question the inbox agent cannot (side A).
+  Sketch: the inbox agent says it does not know and the question stays open. The
+  owner goes to the work session that knows best and types `/a2a take`; that
+  session gets the question with the R2 label. The owner chooses the session, not
+  the inbox agent, which sees no list of sessions.
+- The last two put a message from the other side into a work session. That
+  changes the goal in section 1, "never in a work session", so both sides have to
+  agree. Each would be off unless a laptop's owner switches it on.
 
 ## 10. What changed since 2026-12-24, and why
 

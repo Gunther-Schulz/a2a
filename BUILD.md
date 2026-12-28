@@ -33,6 +33,26 @@ Trials P1, P5 and P6 belonged to the earlier design (channels, opening a window,
 the connector). Their results are in this file's history (commit `dda21d7`) and
 are no longer needed.
 
+### Results
+
+Run on side A's Mac on 2026-12-28 with the settings of section 6 and ntfy v2.40.0
+in Docker, reached over plain http on `127.0.0.1`. The https proxy was not part of
+the trial.
+
+| # | Result | What it showed |
+|---|---|---|
+| P2 | **Works, 16 KB stays** | A message of 22,180 bytes, the size of 16 KB of encrypted text, came back identical and not as a file. It expires after 168 hours. ntfy logs a warning that more than 4 KB is "largely untested" |
+| P3 | **Refused** | 32,768 bytes are stored, 32,769 are refused with status 400, "attachments not allowed". Sending a file is refused the same way |
+| P4 | **Works** | Each user can write only to their own topic and read only the other's. Everything else is refused: 403 with a valid token or none, 401 with a wrong or removed token. After one token was removed, the other person's still worked |
+| P7 | **Half done on macOS** | A dialog opens from a program without a terminal, and closing it lets nothing through. With 16 KB the plain `display dialog` is 863 points high on a screen with 875 free; one with a scrollable text box stays at 520. Open: a real click, whether another program can click it, side B's system |
+
+Also seen:
+
+- Asked for everything after an ID it does not know, ntfy returns every message it
+  has. Nothing is lost that way, and the laptop skips what it already stored.
+- Without a token, `/v1/account` still answers with status 200. We did not find a
+  setting for it among those of section 6. The topics stay closed.
+
 ## 3. The pieces
 
 Everything is plain Node.js (version 22 or later) with no added packages.

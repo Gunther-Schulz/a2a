@@ -11,22 +11,31 @@ one Mac (`inbox/`). The rest is not built yet.
 - [`SPEC.md`](SPEC.md): what the system must do, and the acceptance tests.
 - [`BUILD.md`](BUILD.md): how we plan to build it.
 
-## How it works
+## The parts
 
-```
- LAPTOP A                           SERVER                      LAPTOP B
-
- inbox session                                                  inbox session
- (Claude Code window)                                           (Claude Code window)
-   confirm, reply, send                                           confirm, reply, send
-        |                                                              |
-    connector                                                      connector
-        |                                                              |
-   a2a program  ----- https ----->   ntfy   <----- https -----    a2a program
-        ^          (encrypted)     (mailbox)     (encrypted)           ^
-        |                                                              |
-   a2a command                                                    a2a command
- (the owner, in a terminal)                               (the owner, in a terminal)
+```mermaid
+flowchart LR
+  subgraph A["Laptop A"]
+    cmdA["a2a command<br/>(owner, in a terminal)"]
+    inboxA["Inbox session<br/>(Claude Code window)"]
+    conA["Connector"]
+    progA["a2a program"]
+  end
+  subgraph S["Server"]
+    ntfy[("ntfy<br/>mailbox")]
+  end
+  subgraph B["Laptop B"]
+    progB["a2a program"]
+    conB["Connector"]
+    inboxB["Inbox session<br/>(Claude Code window)"]
+    cmdB["a2a command<br/>(owner, in a terminal)"]
+  end
+  inboxA <--> conA <--> progA
+  cmdA --> progA
+  progA <-- "https<br/>encrypted" --> ntfy
+  ntfy <-- "https<br/>encrypted" --> progB
+  progB <--> conB <--> inboxB
+  cmdB --> progB
 ```
 
 | Part | What it does |
@@ -37,44 +46,89 @@ one Mac (`inbox/`). The rest is not built yet.
 | **Connector** | A small MCP server inside the inbox session. It passes messages in and answers out |
 | **a2a command** | What the owner types: `send`, `continue`, `pause`, `resume`, `history`, `delete` |
 
-## The other side asks something
+## The flows at a glance
 
+| # | Flow | Who starts it | Who answers | What the owner does | Version |
+|---|---|---|---|---|---|
+| 1 | The other side asks something | Their agent or they themselves | Your inbox agent | One keypress if a new window opens | 1 |
+| 2 | You start a conversation | You, with `a2a send` or by typing into your inbox | Their inbox agent | Types the question | 1 |
+| 3 | A work session asks a question | You, with `/a2a` in that session | Their inbox agent | One click, if the agent wrote the text | Later |
+| 4 | A work session answers for you | You, with `/a2a take` in that session | Your work session | Reads the answer before it leaves | Later |
+
+In every flow the two programs and the server only pass messages on. An agent
+answers only at the end of the line.
+
+## Flow 1: the other side asks something
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant TA as Their inbox agent
+  participant TP as Their program
+  participant N as ntfy (server)
+  participant YP as Your program
+  participant YA as Your inbox agent
+  actor You
+  TA->>TP: question
+  TP->>N: encrypted question
+  N->>YP: encrypted question
+  Note over YP: decrypts, checks pause and counter
+  opt no inbox session is open
+    YP->>You: opens a window, tells you
+    You->>YA: one keypress
+  end
+  YP->>YA: question, labelled "from the other side"
+  YA->>YP: confirm (seen)
+  YA->>YP: answer
+  YP->>N: encrypted answer
+  N->>TP: encrypted answer
+  TP->>TA: answer, labelled "from the other side"
 ```
-their agent --> their program --> ntfy --> your program
-                                               |
-                                 no inbox open? a window opens,
-                                 you press one key
-                                               |
-                                        your inbox agent
-                                     confirms, then answers
-                                               |
-your program <---------------------------------+
-     |
-     +--> ntfy --> their program --> their inbox agent
-```
 
-The key is needed once per session, not once per message. Claude Code asks for it
-because the connector uses a development feature.
+The key in step 5 is needed once per session, not once per message. Claude Code
+asks for it because the connector uses a development feature.
 
-## You start a conversation
+## Flow 2: you start a conversation
 
-```
-you:  a2a send "text"               in a terminal
-  or  type into your inbox session
-            |
-      your program --> ntfy --> their program --> their inbox agent answers
-            ^                                              |
-            +-------------- answer, into your inbox <------+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor You
+  participant YA as Your inbox agent
+  participant YP as Your program
+  participant N as ntfy (server)
+  participant TP as Their program
+  participant TA as Their inbox agent
+  alt in a terminal
+    You->>YP: a2a send "text"
+    Note over YP: resets the counter
+  else in your inbox session
+    You->>YA: type the question
+    YA->>YP: send
+    Note over YP: counts toward the 6
+  end
+  YP->>N: encrypted question
+  N->>TP: encrypted question
+  TP->>TA: question, labelled "from the other side"
+  TA->>TP: answer
+  TP->>N: encrypted answer
+  N->>YP: encrypted answer
+  YP->>YA: answer, shown in your inbox
 ```
 
 ## What always applies
 
-```
-every message, out or in
-   |
-   +-- pause is on?                              --> it waits
-   +-- 6 messages without a person stepping in?  --> it waits for `a2a continue`
-   +-- not encrypted, changed or repeated?       --> the agent never sees it
+Each laptop checks every message, going out and coming in.
+
+```mermaid
+flowchart TD
+  M["A message is about to be sent or delivered"] --> P{"Pause on?"}
+  P -- yes --> W1["It waits until the owner runs<br/>a2a resume"]
+  P -- no --> C{"6 messages without<br/>a person stepping in?"}
+  C -- yes --> W2["It waits until the owner runs<br/>a2a continue"]
+  C -- no --> E{"Encrypted, unchanged<br/>and not a repeat?"}
+  E -- no --> X["Withheld. The agent never sees it,<br/>the owner is told"]
+  E -- yes --> OK["It goes through"]
 ```
 
 - **Encryption:** the text is encrypted on the sending laptop and decrypted on the
@@ -96,38 +150,61 @@ The full list is in [`SPEC.md`](SPEC.md), section 5.
 
 ## Planned for later
 
-Not part of the first version. The two flows below put a message from the other
-side into a work session, so both sides have to agree to them first, and each
-would be off unless a laptop's owner switches it on.
+Not part of the first version. Flows 3 and 4 put a message from the other side
+into a work session, so both sides have to agree to them first, and each would be
+off unless a laptop's owner switches it on.
 
-**A work session asks a question**
+### Flow 3: a work session asks a question
 
-```
-you type /a2a in a work session
-        |
-  you wrote the text?  ---------> sent as it is
-  the agent wrote it?  ---------> a dialog shows the text, you click
-        |
-  your program notes which session asked question 17
-        |
-       ntfy --> their inbox agent answers --> ntfy
-        |
-  your program: "answers 17" --> back to the session that asked
+```mermaid
+sequenceDiagram
+  autonumber
+  actor You
+  participant W as Your work session
+  participant YP as Your program
+  participant N as ntfy (server)
+  participant TA as Their inbox agent
+  You->>W: /a2a
+  alt you wrote the text
+    W->>YP: send, text as you typed it
+  else the agent wrote the text
+    W->>YP: send, text by the agent
+    YP->>You: dialog with the exact text
+    You->>YP: click
+  end
+  Note over YP: notes which session asked question 17
+  YP->>N: encrypted question 17
+  N->>TA: question 17
+  TA->>N: answer to 17
+  N->>YP: encrypted answer to 17
+  YP->>W: answer, labelled "from the other side"
 ```
 
-**A work session answers for you**
+The program matches answers to questions by their number, so several work
+sessions can ask at the same time.
 
+### Flow 4: a work session answers for you
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant N as ntfy (server)
+  participant YP as Your program
+  participant YA as Your inbox agent
+  actor You
+  participant W as Your work session
+  N->>YP: encrypted question
+  YP->>YA: question
+  YA->>YP: "I don't know that"
+  Note over YP: the question stays open
+  You->>W: /a2a take
+  YP->>W: question, labelled "from the other side"
+  W->>You: draft of the answer
+  You->>YP: ok to send
+  YP->>N: encrypted answer
 ```
-question arrives --> your inbox agent: "I don't know that"
-                              |
-                     the question stays open
-                              |
-      you go to the session that knows and type /a2a take
-                              |
-       that session drafts the answer, you see the text
-                              |
-               your program --> ntfy --> their side
-```
+
+The owner picks the work session. The inbox agent sees no list of sessions.
 
 Also later: a second agent besides Claude Code, starting the program at login, and
 `a2a status` for a status line.

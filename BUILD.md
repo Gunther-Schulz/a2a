@@ -8,13 +8,14 @@ Readers: whoever builds it, and side B for the review of the design choices.
 
 ## 1. Open before building
 
-Three choices need a yes from side A. Each has a recommendation.
+Four choices need a yes from side A. Each has a recommendation.
 
 | # | Choice | Recommendation |
 |---|---|---|
 | D1 | Does the program end an inbox session by itself when a conversation is over (`SPEC.md` R7), or does the session live until its owner closes it? | The session lives until the owner closes it. Every new session costs one keypress, and ending someone's window while they type is awkward. This would change one line of R7. The counter does not depend on it |
 | D2 | What counts toward the 6? | Every agent message, sent or received, counts 1. So the stop comes after 6 messages in total, about 3 from each side |
 | D3 | How is the program kept running? | Version 1: the owner starts `a2a run` in a terminal tab and sees its log there. Starting at login comes later. Opening a window from a background service is one more thing that can fail, on two different systems |
+| D4 | `SPEC.md` R4 says only a person can run `a2a send` and `a2a continue`. That holds for the inbox agent, which has no commands. It does not hold for an owner's work session: an agent there can run commands, so it could run these two | Both commands show the exact text or action in a desktop dialog, and only the owner's click lets it through. A check for a real terminal is not enough, because a program can imitate one |
 
 ## 2. Things we have to try first
 

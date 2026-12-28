@@ -28,7 +28,7 @@ trial, done before the stage that depends on it.
 | P3 | Same ntfy: send a message over the limit, with attachments switched off | That ntfy refuses it. With attachments on, ntfy would turn it into a file |
 | P4 | Same ntfy: the user, access and token commands of section 6 | That a topic can be made write-only for one person and read-only for the other (R3) |
 | P7 | A desktop dialog that shows a text of up to 16 KB and returns the owner's click, started from a command without a terminal. On macOS and on side B's system | The command for the "dialog" setting (R13), and that a program cannot answer it for the owner |
-| P8 | In a real Claude Code session: start a command in the background that ends after a minute and prints a line. Once while the session is idle, once while it is busy | That the session is woken with the printed line, and when. This decides whether the default session works as planned (R16) |
+| P8 | In a real Claude Code session: start a command in the background that ends after a minute and prints a line. Once while the session is idle, once while it is busy | That the session is woken with the printed line, and when. Also what the session sees when a background command reaches the time limit instead of ending by itself. This decides whether the default session works as planned (R16) |
 
 The ntfy server does not run on macOS (ntfy documentation, install page). P2 to P4
 need Docker on side A's Mac, or side B's server.
@@ -167,6 +167,11 @@ not running, which it tells from a process ID that `a2a watch` writes to
 second as a fallback. When an unread message from the other side is there, it
 prints it like `a2a read`, marks it read and ends. Withheld messages do not end
 it. `a2a wait --off` removes the listener note, which ends a running listener.
+After 110 minutes without a message it ends by itself and prints that nothing
+arrived, so it is not cut off by the time limit of the agent's program (Claude
+Code 2.1.358: 30 minutes by default, 2 hours at most, read in its tool
+description and not tried). The session has to start it with the longest limit
+and start it again each time it ends. `--for <minutes>` sets another time.
 
 **`a2a read <id>`.** Prints that one message again, read or not.
 
@@ -235,7 +240,7 @@ protection removed (`SPEC.md` section 7). Tests that need no model call run in
 | 2 | `ntfy.mjs` and the stand-in ntfy | T2, T12 | |
 | 3 | `store.mjs` | T9, T24 | |
 | 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28 | P7 |
-| 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31 | P8 |
+| 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31, T32 | P8 |
 | 6 | `commands/a2a.md` | Tried by hand in one real session | |
 | 7 | `server/` | T5, T6, T10, T14, T16, T20, T7 at full size | P2 to P4 |
 | 8 | Both sides review the code, the server's owner sets up ntfy, the tests between the two laptops | T2, T12, T24, T25 | side B |

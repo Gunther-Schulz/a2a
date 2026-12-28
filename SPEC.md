@@ -216,6 +216,10 @@ dropped are listed in section 10.
   no network. It watches the messages that `a2a watch` stores on the laptop, and
   when one arrives it prints it and ends, which wakes the session. The session
   then starts it again. So a default session needs `a2a watch` running.
+- An agent's program stops a background command after a time limit; for Claude
+  Code that is 2 hours at most. So `a2a wait` ends by itself shortly before that,
+  with a plain line that nothing arrived, and the session starts it again. A
+  default session is therefore woken about every 2 hours also without a message.
 - `a2a wait` hands over only messages that passed the checks of R8 and R15.
 - `a2a read <id>` prints one message again in any session, also one that the
   default session has already received.
@@ -283,6 +287,7 @@ no longer exist.
 | T29 | `a2a wait` is running and a message arrives | It prints the message with the R2 label and its ID and ends within a few seconds. A withheld message does not end it |
 | T30 | `a2a wait` is started a second time, as another session; then a message arrives; then the role is switched off | The first one ends saying another session took over; only the second gets the message; after switching off, a message stays unread |
 | T31 | `a2a wait` without `a2a watch` running; `a2a read <id>` for a message already read | The first stops at once and says to start the live log; the second prints that one message again |
+| T32 | `a2a wait` runs for its full time and no message arrives | It ends by itself with a line that nothing arrived, and a later message is not lost |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

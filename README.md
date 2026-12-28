@@ -23,7 +23,7 @@ Both laptops are built the same. Dashed boxes come later.
 | **a2a program** | Our own small program on each laptop, and the only part that talks to the relay. It encrypts and decrypts, enforces the pause and the stop after 6 messages, keeps the history and opens the inbox window |
 | **Adapters** | One per kind of agent. Each connects an agent to the program. The first is the connector, a small MCP server inside the inbox session |
 | **Agents** | The first is the inbox session, a Claude Code session in its own window. It knows only a short set of rules and a text its owner wrote about themselves |
-| **a2a command** | `send`, `inbox`, `continue`, `pause`, `resume`, `history`, `delete`. The owner types it in a terminal, or an agent in one of the owner's other sessions runs it as a tool. `send`, `continue` and `resume` go through only after the owner's click on a dialog, because the program cannot tell who ran them |
+| **a2a command** | `send`, `inbox`, `continue`, `pause`, `resume`, `history`, `delete`. The owner types it in a terminal. An agent in one of the owner's other sessions may run `send` as a tool; `continue` and `resume` are for the owner only. All three go through only after the owner's click on a dialog, because the program cannot tell who started them |
 
 ## The flows at a glance
 

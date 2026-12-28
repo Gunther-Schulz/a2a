@@ -6,7 +6,8 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const NTFY = "src/ntfy.mjs";
+const NTFY = "src/ntfy.mjs", DIALOG = "src/dialog.mjs", MACOS = "src/dialog-macos.js";
+const mac = process.platform === "darwin";
 const cases = [
   { test: "T2: the next fetch", in: "t02-offline", gone: "asking for what came after the last message", file: NTFY,
     from: `since: lastId || "all"`, to: `since: "none"` },
@@ -28,6 +29,23 @@ const cases = [
     from: `if (base.protocol !== "https:"`, to: `if (false && base.protocol !== "https:"` },
   { test: "a redirect is not followed", in: "ntfy", gone: "the ban on redirects", file: NTFY,
     from: `redirect: "error"`, to: `redirect: "follow"` },
+  { test: "T23: only a click", in: "dialog", gone: "reading the answer, not only the status", file: DIALOG,
+    from: `if (status === 0 && answer === "send")`, to: `if (status === 0)` },
+  { test: "T23: only a click", in: "dialog", gone: "reading the status, not only the answer", file: DIALOG,
+    from: `if (status === 0 && answer === "send")`, to: `if (answer === "send")` },
+  { test: "T28: the dialog gets", in: "dialog", gone: "handing the text over as data (it is built into a command line)", file: DIALOG,
+    from: `spawn(program, [...args, to, answers],`,
+    to: `spawn("sh", ["-c", \`printf %s "\${text}" | \${[program, ...args, to, answers].map((a) => \`"\${a}"\`).join(" ")}\`],` },
+  { test: "T28: the notification", in: "dialog", gone: "starting it without a shell", file: DIALOG,
+    from: `spawn(program, [...args, from],`, to: `spawn("sh", ["-c", [program, ...args, from].map((a) => \`"\${a}"\`).join(" ")],` },
+  { test: "if a2a is stopped", in: "dialog", gone: "closing the dialog", file: DIALOG,
+    from: `child.kill(); clean();`, to: `clean();` },
+  ...(mac ? [
+    { test: "T28: the macOS dialog", in: "dialog", gone: "showing the text as it is", file: MACOS,
+      from: `view.string = text;`, to: `view.string = ObjC.unwrap(text).trim().replace(/\\t/g, " ");` },
+    { test: "T28: the macOS dialog", in: "dialog", gone: "Cancel as the button for the Return key", file: MACOS,
+      from: `alert.addButtonWithTitle('Cancel');\n  alert.addButtonWithTitle('Send');`, to: `alert.addButtonWithTitle('Send');\n  alert.addButtonWithTitle('Cancel');` },
+  ] : []),
 ];
 
 const run = (dir, c) => new Promise((done) => execFile(process.execPath,

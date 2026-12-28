@@ -168,11 +168,16 @@ dropped are listed in section 10.
 ### R13. Sending
 - `a2a send "text"` shows the exact text in a desktop dialog. Only the owner's
   click lets it through. Without the click nothing is sent.
+- `a2a send` without a text reads it from standard input. An agent always uses this
+  way, because the shell would change a text on the command line, or run commands in
+  it, before a2a sees it.
 - This holds for every send in version 1, also when the owner typed the text. The
   program cannot tell whether the owner or an agent started the command, and a
   text written by an agent that knows the owner's work must be seen before it
   leaves (section 5).
-- A message can name the ID of the message it answers.
+- `a2a send --re <id>` names the message that is answered. An agent that answers a
+  message always gives its ID; a message that answers nothing has none. `a2a read`
+  shows the ID of every message, and the ID of the one it answers.
 
 ### R14. Live log
 - `a2a watch` runs in a terminal tab that the owner starts. It stays connected to
@@ -252,7 +257,7 @@ no longer exist.
 | T25 | A message arrives while `a2a watch` runs, then `a2a read` in a session | The log prints it once; `a2a read` prints it once, from the laptop |
 | T26 | A message arrives while `a2a watch` runs and nobody does anything | Nothing is sent and no agent is started |
 | T27 | A message with control characters: one that clears the screen, one that changes colour, one that reverses the text direction, and a line that looks like the R2 label | `a2a read` and `a2a watch` print none of the control characters; the fake label line carries the mark of a message line |
-| T28 | `a2a send` with a text full of quotation marks, backticks, `$(...)`, semicolons and line breaks; the same text arriving, with the notification on | The dialog shows the text unchanged, no command runs, and the text arrives unchanged |
+| T28 | `a2a send` with a text from standard input full of quotation marks, backticks, `$(...)`, semicolons and line breaks; the same text arriving, with the notification on | The dialog shows the text unchanged, no command runs, and the text arrives unchanged |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

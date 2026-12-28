@@ -7,10 +7,12 @@ function build(text, to, answers) {
   const alert = $.NSAlert.alloc.init;
   alert.messageText = 'a2a: send this message?';
   alert.informativeText = `To: ${to}${answers ? `\nAnswers message: ${answers}` : ''}\nNo client data, passwords or private details.`;
-  // The first button is the one for the Return key. A key pressed by accident
-  // must not send anything.
-  alert.addButtonWithTitle('Cancel');
+  // macOS puts the first button on the right, where people expect Send, and gives
+  // it the Return key. That key is taken away again, so that no key can send: only
+  // a click can. "Cancel" gets the Escape key by itself.
   alert.addButtonWithTitle('Send');
+  alert.addButtonWithTitle('Cancel');
+  alert.buttons.objectAtIndex(0).keyEquivalent = '';
   const box = $.NSScrollView.alloc.initWithFrame($.NSMakeRect(0, 0, 520, 300));
   const view = $.NSTextView.alloc.initWithFrame($.NSMakeRect(0, 0, 505, 300));
   view.string = text;
@@ -23,6 +25,11 @@ function build(text, to, answers) {
   return { alert, view };
 }
 
+// 1000 is the first button. Every other result counts as no.
+function answer(code) {
+  return Number(code) === 1000 ? 'send' : 'cancel';
+}
+
 function run([to, answers]) {
   const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
   const text = $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding);
@@ -31,5 +38,5 @@ function run([to, answers]) {
   app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   const { alert } = build(text, to, answers);
   app.activateIgnoringOtherApps(true);
-  return Number(alert.runModal) === 1001 ? 'send' : 'cancel';
+  return answer(alert.runModal);
 }

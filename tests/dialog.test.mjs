@@ -59,15 +59,19 @@ test("T28: the macOS dialog holds the exact text, and nothing in it runs", { ski
     ObjC.import('Foundation');
     const read = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
     const code = ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null));
-    const { build } = new Function('$', 'ObjC', code + '; return { build };')($, ObjC);
+    const { build, answer } = new Function('$', 'ObjC', code + '; return { build, answer };')($, ObjC);
     const { alert, view } = build($.NSString.alloc.initWithDataEncoding(read, $.NSUTF8StringEncoding), 'them', 'id-1');
-    return JSON.stringify({ text: ObjC.unwrap(view.string), info: ObjC.unwrap(alert.informativeText),
-      first: ObjC.unwrap(alert.buttons.objectAtIndex(0).title), second: ObjC.unwrap(alert.buttons.objectAtIndex(1).title) });
+    alert.layout;
+    const buttons = [0, 1].map((i) => alert.buttons.objectAtIndex(i)).sort((a, b) => a.frame.origin.x - b.frame.origin.x)
+      .map((b) => [ObjC.unwrap(b.title), ObjC.unwrap(b.keyEquivalent), answer(b.tag)]);
+    return JSON.stringify({ text: ObjC.unwrap(view.string), info: ObjC.unwrap(alert.informativeText), buttons, other: [7, 1002, -1].map(answer) });
   }`;
   const out = JSON.parse(execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", probe, here("../src/dialog-macos.js")], { input: text, encoding: "utf8" }));
   assert.equal(out.text, text);
   assert.match(out.info, /^To: them\nAnswers message: id-1\n/);
-  assert.deepEqual([out.first, out.second], ["Cancel", "Send"], "the Return key cancels");
+  // From left to right: name, key, what a click on it means.
+  assert.deepEqual(out.buttons, [["Cancel", "\u001b", "cancel"], ["Send", "", "send"]], "buttons");
+  assert.deepEqual(out.other, ["cancel", "cancel", "cancel"]);
   assert.deepEqual(readdirSync(dir), []);
 });
 

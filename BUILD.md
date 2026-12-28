@@ -181,7 +181,7 @@ arguments. The notification gets the sender's name only, never the text (R15).
 
 | | macOS | Linux |
 |---|---|---|
-| Dialog | `osascript` with `src/dialog-macos.js`: the text in a box that scrolls, Cancel and Send, and Cancel for the Return key | set after P7 |
+| Dialog | `osascript` with `src/dialog-macos.js`: the text in a box that scrolls, Cancel on the left and Send on the right. No key sends, Escape cancels | set after P7 |
 | Notify | a desktop notification through `osascript` | `notify-send` |
 
 ## 6. On the server

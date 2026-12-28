@@ -43,8 +43,12 @@ const cases = [
   ...(mac ? [
     { test: "T28: the macOS dialog", in: "dialog", gone: "showing the text as it is", file: MACOS,
       from: `view.string = text;`, to: `view.string = ObjC.unwrap(text).trim().replace(/\\t/g, " ");` },
-    { test: "T28: the macOS dialog", in: "dialog", gone: "Cancel as the button for the Return key", file: MACOS,
-      from: `alert.addButtonWithTitle('Cancel');\n  alert.addButtonWithTitle('Send');`, to: `alert.addButtonWithTitle('Send');\n  alert.addButtonWithTitle('Cancel');` },
+    { test: "T28: the macOS dialog", in: "dialog", gone: "taking the Return key from Send", file: MACOS,
+      from: `alert.buttons.objectAtIndex(0).keyEquivalent = '';`, to: `` },
+    { test: "T28: the macOS dialog", in: "dialog", gone: "Send on the right and Cancel on the left", file: MACOS,
+      from: `alert.addButtonWithTitle('Send');\n  alert.addButtonWithTitle('Cancel');`, to: `alert.addButtonWithTitle('Cancel');\n  alert.addButtonWithTitle('Send');` },
+    { test: "T28: the macOS dialog", in: "dialog", gone: "the right result for each button", file: MACOS,
+      from: `Number(code) === 1000`, to: `Number(code) === 1001` },
   ] : []),
 ];
 

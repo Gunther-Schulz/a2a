@@ -34,6 +34,32 @@ is a short trial, done before the stage that depends on it.
 The ntfy server does not run on macOS (ntfy documentation, install page). P2 to P4
 need Docker on side A's Mac, or side B's server.
 
+### Results
+
+Run on side A's Mac on 2026-12-28, macOS 14, Claude Code 2.1.358, personal plan.
+The sessions ran in a watched terminal with the options of `inbox/options.zsh`
+(without the owner's text). No key was pressed in any of them.
+
+| # | Result | What was run | What it showed |
+|---|---|---|---|
+| P1 | **No. The keypress stays** | The test connector with `--channels server:a2a`, and as a local plugin with `--channels plugin:a2a@inline` | No warning, but both are refused. The first: "server: entries need --dangerously-load-development-channels". The connector started and sent its message; the log shows no confirm in the 34 seconds after it. The second: "plugin not installed" and "not on the approved channels allowlist" |
+| P2 | Open | Needs Docker | |
+| P3 | Open | Needs Docker | |
+| P4 | Open | Needs Docker | |
+| P5 | **Works on macOS.** Side B's system is open | `open -a Terminal <launcher>` from a Node.js process without a terminal. The launcher was a harmless script, not a real session | The window opened and the launcher ran after 1.3 seconds, in a real terminal, and found Claude Code and Node.js |
+| P6 | **After the key** | The same connector with the development option, watched for 25 seconds at the warning | The warning stood there and the connector process was never started. In the P1 run, which has no warning, it started within half a second |
+
+What follows from them:
+
+- **P1:** According to Claude Code's documentation, only plugins on Anthropic's
+  list, or on the list an organisation's admin sets (`allowedChannelPlugins` in
+  the managed settings), are approved. The documentation does not say whether
+  that setting works on a personal plan. We have not tried it.
+- **P6:** No connection from the connector means that the window still waits for
+  its key. The program can tell this from `inbox.pid` naming a running process
+  while no `hello` has arrived. The launcher has to start Claude Code with
+  `exec`, so that the process ID stays the same.
+
 ## 3. The pieces
 
 Everything is plain Node.js (version 22 or later) with no added packages.

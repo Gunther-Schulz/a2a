@@ -6,3 +6,4 @@ node -e 'if (+process.versions.node.split(".")[0] < 22) { console.error("Node.js
 # Without this, a folder with no tests would count as a pass.
 ls tests/*.test.mjs >/dev/null
 node --test tests/*.test.mjs
+node tests/red.mjs

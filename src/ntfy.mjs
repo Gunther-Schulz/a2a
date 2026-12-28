@@ -57,6 +57,8 @@ export function createNtfy({ server, token, readTopic, writeTopic, timeoutMs = 3
   // All messages after lastId, oldest first; everything the server has without one.
   // The caller stores them and remembers the last ID. If the answer breaks off,
   // this fails as a whole, and the next call returns the same messages again.
+  // Repeats are normal and the caller has to skip them: ntfy also returns other
+  // messages of the same second as lastId, and everything if lastId is unknown.
   async function fetchSince(lastId) {
     if (lastId && !MESSAGE_ID.test(lastId))
       throw new NtfyError("The stored last message ID is not valid", { refused: true });

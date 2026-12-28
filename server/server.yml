@@ -1,0 +1,28 @@
+# ntfy settings for a2a, tried with ntfy v2.40.0. The https address is not here:
+# it comes from NTFY_BASE_URL in the file .env next to this one.
+
+# Only the container's own port. compose.yml publishes it on 127.0.0.1 only.
+listen-http: ":8080"
+behind-proxy: true
+
+# Nothing without a token.
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+enable-signup: false
+enable-login: false
+
+# Messages wait for 7 days, on the volume, so they survive a new container.
+# "_secure_delete" makes the database overwrite a message when it is deleted.
+# Without it the encrypted text stays in the file after the 7 days. It is an option
+# of ntfy's database driver that we found by trying. T20 checks it, so run
+# scripts/check-server.sh before every update of ntfy.
+cache-file: "/var/lib/ntfy/cache.db?_secure_delete=on"
+cache-duration: "168h"
+
+# 16 KB of text is about 22 KB once encrypted.
+message-size-limit: "32K"
+
+# No web app. Attachments, email, phone calls and push stay off because their
+# settings are missing here. Do not add attachment-cache-dir: with it, ntfy turns
+# a message that is too large into a file instead of refusing it.
+web-root: "disable"

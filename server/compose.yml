@@ -1,0 +1,17 @@
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.40.0
+    command: serve
+    restart: unless-stopped
+    environment:
+      NTFY_BASE_URL: ${NTFY_BASE_URL:?write it into the file .env, see SETUP.md}
+    ports:
+      - "127.0.0.1:${NTFY_PORT:-8080}:8080"
+    volumes:
+      - ./server.yml:/etc/ntfy/server.yml:ro
+      - data:/var/lib/ntfy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

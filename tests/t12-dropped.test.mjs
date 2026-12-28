@@ -43,6 +43,15 @@ test("T12: a message sent while the live connection is down is fetched after it 
   assert.deepEqual(laptop.got, ["in the gap"]);
 });
 
+test("after a message it asks only for what came later", async (t) => {
+  const { server, one, laptop } = await watching(t);
+  const { id } = await one.publish("first");
+  await until(() => laptop.got.length === 1, "the first message");
+  await one.publish("second");
+  await until(() => laptop.got.length === 2, "the second message");
+  assert.equal(server.requests.filter((r) => r.includes("poll=1")).at(-1), `GET ?poll=1&since=${id}`);
+});
+
 test("a silent connection is given up and opened again", async (t) => {
   const { states } = await watching(t, { silenceMs: 50 });
   await until(() => states.some((s) => s.reason === "No sign of life from the server"), "the silence to be noticed");

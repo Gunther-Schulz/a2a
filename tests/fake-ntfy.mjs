@@ -38,8 +38,10 @@ export async function startFakeNtfy(users) {
     const poll = url.searchParams.get("poll") === "1";
     const since = url.searchParams.get("since") ?? (poll ? "all" : "none");
     const mine = stored.filter((m) => m.topic === topic);
-    // Like ntfy: after an ID it does not know, it returns everything.
-    const old = since === "none" ? [] : mine.slice(mine.findIndex((m) => m.id === since) + 1);
+    // Like ntfy: after an ID it does not know, it returns everything. After one it
+    // knows, it also returns the others of the same second, even if they came before.
+    const known = mine.find((m) => m.id === since);
+    const old = since === "none" ? [] : known ? mine.filter((m) => m !== known && m.time >= known.time) : mine;
     if (poll) {
       const body = old.map(line).join("");
       if (breakNextFetch && body) {
@@ -67,14 +69,14 @@ export async function startFakeNtfy(users) {
   };
 }
 
-// The least a receiving laptop has to do, until src/store.mjs is there. It does
-// not skip repeats, so a message fetched twice shows up twice.
+// The least a receiving laptop has to do, until src/store.mjs is there: remember
+// the last ID and skip a message it already has.
 export function receiver(ntfy) {
-  const got = [];
+  const got = [], ids = new Set();
   let last;
   return {
     got,
-    fetch: async () => { for (const m of await ntfy.fetchSince(last)) { got.push(m.message); last = m.id; } },
+    fetch: async () => { for (const m of await ntfy.fetchSince(last)) { if (!ids.has(m.id)) got.push(m.message); ids.add(m.id); last = m.id; } },
   };
 }
 

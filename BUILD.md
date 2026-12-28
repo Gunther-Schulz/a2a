@@ -1,7 +1,7 @@
 # Build plan
 
-Status: 2026-12-28, for version 2 of the design (`SPEC.md`). Nothing here is built
-yet. `SPEC.md` says what the system must do; this file says how we build it. If
+Status: 2026-12-28, for version 2 of the design (`SPEC.md`). Built so far: stage 2
+and stage 7, except T14 from the internet. `SPEC.md` says what the system must do; this file says how we build it. If
 the two disagree, `SPEC.md` wins.
 
 Readers: whoever builds it, and side B for the review of the design choices.
@@ -49,7 +49,10 @@ the trial.
 Also seen:
 
 - Asked for everything after an ID it does not know, ntfy returns every message it
-  has. Nothing is lost that way, and the laptop skips what it already stored.
+  has. Asked for everything after an ID it knows, it also returns the other
+  messages of the same second, even if they came earlier. Nothing is lost that way,
+  but repeats are normal: the laptop has to skip a message it already stored
+  without telling the owner each time.
 - Without a token, `/v1/account` still answers with status 200. We did not find a
   setting for it among those of section 6. The topics stay closed.
 
@@ -69,6 +72,7 @@ commands/a2a.md         the short command file for Claude Code
 server/                 ntfy settings and the command list for the server's owner
 tests/                  one file per acceptance test, plus a stand-in ntfy
 scripts/check.sh        runs everything that needs no model call
+scripts/check-server.sh runs the tests of server/ on the real ntfy, needs Docker
 ```
 
 Files on each laptop, in `~/.a2a`, readable only by its owner:
@@ -167,7 +171,7 @@ arguments. The notification gets the sender's name only, never the text (R15).
 ## 6. On the server
 
 ntfy from its published image, fixed to one version. On 2026-12-28 the current
-one is v2.40.0. Settings, to be confirmed by P2 to P4:
+one is v2.40.0. Settings, confirmed by P2 to P4:
 
 | Setting | Value | Why |
 |---|---|---|
@@ -177,13 +181,14 @@ one is v2.40.0. Settings, to be confirmed by P2 to P4:
 | `auth-default-access` | `deny-all` | R3 |
 | `auth-file`, `cache-file` | on the persistent volume | R11, T16 |
 | `cache-duration` | `168h` | 7 days, R6 |
+| `?_secure_delete=on` after the path in `cache-file` | on | Without it the encrypted text stays in the file after it is deleted, T20 |
 | `message-size-limit` | `32K` | R4 |
 | `enable-signup`, `enable-login` | `false` | R10 |
 | `web-root` | `disable` | R10 |
 | attachments, email, phone, push services | not set | R10 |
 
 Then two users, one token each, and for each topic: write-only for its owner,
-read-only for the other. `server/SETUP.md` will list the exact commands.
+read-only for the other. `server/SETUP.md` lists the exact commands.
 
 ## 7. Stages
 

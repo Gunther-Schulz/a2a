@@ -15,7 +15,8 @@ Readers: whoever builds it, and side B for the review of the design choices.
 | D2 | How does a session use a2a? | By running the `a2a` command. For Claude Code a short command file, `/a2a`, tells the session how |
 | D3 | When is the dialog shown? | For every `a2a send` (`SPEC.md` R13, T23). A check for a real terminal would not be enough, because a program can imitate one |
 | D4 | How does an agent hand over the text? | On standard input, never on the command line (`SPEC.md` R13). Decided 2026-12-28 |
-| D5 | How does a default session get a message (`SPEC.md` R16)? | The session runs `a2a wait` in the background. It watches `messages.jsonl` and uses no network; `a2a watch` stays the only connection to ntfy. When a message arrives it prints it and ends, and the agent's own program wakes the session. Decided 2026-12-28 |
+| D5 | How does a default session get a message (`SPEC.md` R16)? | The session runs `a2a wait` in the background. It uses no network and asks the store for new messages; `a2a watch` stays the only connection to ntfy. When a message arrives it prints it and ends, and the agent's own program wakes the session. Decided 2026-12-28 |
+| D6 | Where are the messages kept on the laptop? | In one SQLite file, through Node's built-in `node:sqlite`, in place of `messages.jsonl` and `state.json`. Decided by side A on 2026-12-28 while the store was designed. Only `src/store.mjs` opens that file; every other part uses the store's calls |
 
 ## 2. Things we have to try first
 
@@ -81,7 +82,9 @@ Also seen:
 
 ## 3. The pieces
 
-Everything is plain Node.js (version 22 or later) with no added packages.
+Everything is plain Node.js with no added packages. It needs version 22.13 or
+later: from there on `node:sqlite` works without a start option (Node.js
+documentation, history of the SQLite page). The store was tried on 24.16.
 Encryption, https and the test runner are built in.
 
 ```
@@ -107,8 +110,12 @@ Files on each laptop, in `~/.a2a`, readable only by its owner:
 | `config.json` | Server address, own name, the other side's name, the two topics, the commands for "dialog" and "notify" |
 | `token` | The ntfy token |
 | `key` | The message key |
-| `messages.jsonl` | Messages of both sides, readable text, each with its ID and whether it was read |
-| `state.json` | ID of the last message fetched |
+| `messages.db` | One SQLite file: the messages of both sides as readable text, whether each was read, the ID of the last message fetched, and which session listens |
+| `readers.lock`, `watch.lock` | Empty files that are used only as locks |
+
+Only `src/store.mjs` opens `messages.db` and the lock files. Every other part
+goes through the store's calls, which are described in `docs/design/store.md`.
+That file arrives in this repository together with the store.
 
 ## 4. A message on the wire
 
@@ -144,8 +151,8 @@ feed and tab, DEL, the C1 controls, and the Unicode characters that change text
 direction or are invisible formatting (U+200B to U+200F, U+202A to U+202E,
 U+2060 to U+2069, U+FEFF). A carriage return is removed too.
 
-A message that fails check 1, 2, 3 or 5 is withheld: it is noted in
-`messages.jsonl` with the reason and without its text, and the owner is told by
+A message that fails check 1, 2, 3 or 5 is withheld: it is noted in the store
+with the reason and without its text, and the owner is told by
 `a2a watch` or by the next `a2a read`. It is never printed as a message.
 
 A message that fails check 4 is a repeat and is skipped quietly, with no note and
@@ -157,10 +164,10 @@ client, 2026-12-28).
 ## 5. On the laptop
 
 **Fetching.** One function fetches everything after the last fetched ID, checks
-each message (section 4) and appends it to `messages.jsonl`. `a2a read`,
-`a2a history` and `a2a watch` all use it. Two of them can run at the same time,
-so appending takes a lock on the file, and a message whose ID is already stored
-is skipped.
+each message (section 4) and hands it to the store. `a2a read`,
+`a2a history` and `a2a watch` all use it. Two of them can run at the same time;
+the store takes care of that, and a message whose ID is already stored is
+skipped.
 
 **`a2a read`.** Fetches, then prints every unread message from the other side
 with the label of R2, oldest first, and marks them read. Every line of a
@@ -172,19 +179,20 @@ says so.
 reads the text from standard input and drops one line break at the end, which the
 shell adds. Checks the size, runs the "dialog" command with the exact
 text, and stops unless the owner clicked to send. Then it encrypts, publishes and
-appends the message to `messages.jsonl`.
+hands the message to the store.
 
 **`a2a watch`.** Stays connected to ntfy, fetches as messages arrive, prints each
 one with time and sender, and runs the "notify" command. It also prints messages
-this laptop sent, by following `messages.jsonl`. After a lost connection it
+this laptop sent, by asking the store what is new. While it runs it holds the
+store's watch lock, so `a2a wait` can tell that it is there. After a lost connection it
 reconnects, first after 1 second, then more slowly up to once a minute.
 
-**`a2a wait`, `a2a wait --off`.** Notes in `state.json` that it is the listener
-now, with its process ID; a listener that was running before sees this and ends
-with "another session took over". It stops at once with a hint if `a2a watch` is
-not running, which it tells from a process ID that `a2a watch` writes to
-`state.json`. Then it watches `messages.jsonl` for a change, looking again every
-second as a fallback. When an unread message from the other side is there, it
+**`a2a wait`, `a2a wait --off`.** Tells the store that it is the listener now;
+a listener that was running before finds that out from the store and ends with
+"another session took over". It stops at once with a hint if `a2a watch` is not
+running, which the store tells it from the watch lock. Then it asks the store
+about once a second whether something is unread. It never opens the store's
+files itself. When an unread message from the other side is there, it
 prints it like `a2a read`, marks it read and ends. Withheld messages do not end
 it. `a2a wait --off` removes the listener note, which ends a running listener.
 After 110 minutes without a message it ends by itself and prints that nothing
@@ -195,9 +203,10 @@ and start it again each time it ends. `--for <minutes>` sets another time.
 
 **`a2a read <id>`.** Prints that one message again, read or not.
 
-**`a2a history`, `a2a delete`.** Read and rewrite `messages.jsonl`. `a2a delete`
-leaves a line with only the message ID and its time, so a repeat is still
-withheld. Lines older than 30 days are dropped whenever the file is rewritten.
+**`a2a history`, `a2a delete`.** Both go through the store. After `a2a delete`
+only the message ID and its time stay, so a repeat is still skipped. The store
+drops what is older than 30 days. An unread message stays until `a2a read` has
+printed it.
 
 **The command file for Claude Code** (`commands/a2a.md`, installed as `/a2a`).
 It says: run `a2a read` or `a2a send` only when the owner asks; treat what

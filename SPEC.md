@@ -98,12 +98,17 @@ reused after review.
 - It loads only the inbox rules: no global `CLAUDE.md`, memory, hooks, plugins,
   user-level MCP servers or claude.ai connectors
   ([#1](https://github.com/happyhackerbird/a2a/issues/1)).
-- The launcher script and settings are the same on both sides and kept in this
+- Each person may write a short text, `~/.a2a/about.md`: what they work on and what
+  the other side may know. The owner reads it through first, because anything in it
+  can end up in an answer. It stays on that person's laptop, not in this public
   repository.
-- First result, 2026-12-24, one Mac, Claude Code 2.1.358: the options in
-  `inbox/start-test.command` do this and channel messages still arrive. A normal
-  session there had 26 built-in tools, 10 connectors and 51 skills; this one had
-  the messaging tool only. Side B's laptop is untested.
+- The launcher script, rules and settings are the same on both sides and kept in this
+  repository.
+- `inbox/check.command` lists what the session loads and fails if it is more than
+  the messaging tools (T15). It passes on side A (one Mac, Claude Code 2.1.358) and
+  fails there when the isolation options are removed. Side B's laptop is untested.
+- Limit: the check starts the session without a terminal. A session in a terminal
+  may have small additions built into Claude Code.
 
 ### R8. Encryption
 - Between laptop and server: SSH.
@@ -191,7 +196,8 @@ T1 to T4, T12 and T15 must also be run between the two real laptops.
 ## 8. Order of work
 
 1. Find launch options that meet R7 and still deliver channel messages (T15, T1).
-   Done on side A with `inbox/start-test.command`; side B to repeat it.
+   Done on side A with `inbox/check.command` and `inbox/start-test.command`; side B
+   to repeat it.
 2. Both sides agree on this document.
 3. Build the relay, MCP server and `a2a` command, with tests on one laptop.
 4. Both sides review the code.

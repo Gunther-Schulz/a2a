@@ -22,7 +22,7 @@ export function readConfig() {
   for (const name of ["self", "peer"])
     if (!/^[A-Za-z0-9_-]{1,32}$/.test(config[name])) throw new UserError(`"${name}" in ${file} may have only letters, digits, _ and -, 32 at most`);
   if (config.self === config.peer || config.selfTopic === config.peerTopic) throw new UserError(`Both sides have the same name or topic in ${file}`);
-  for (const name of ["dialog", "notify"])
+  for (const name of ["dialog", "notify", "talk"])
     if (config[name] !== undefined && !(Array.isArray(config[name]) && config[name].length && config[name].every((x) => typeof x === "string")))
       throw new UserError(`"${name}" in ${file} must be a list: the program, then its arguments`);
   return config;

@@ -18,6 +18,7 @@ Readers: whoever builds it, and side B for the review of the design choices.
 | D3 | When is the dialog shown? | For every `a2a send` (`SPEC.md` R13, T23). A check for a real terminal would not be enough, because a program can imitate one |
 | D4 | How does an agent hand over the text? | On standard input, from a file that its file tool wrote, never on the command line or between end words in the shell (`SPEC.md` R13, T33). Decided 2026-12-28, the file on 2026-12-29 |
 | D5 | How does a default session get a message (`SPEC.md` R16)? | The session runs `a2a wait` in the background. It uses no network and asks the store for new messages; `a2a watch` stays the only connection to ntfy. When a message arrives it prints it and ends, and the agent's own program wakes the session. Decided 2026-12-28 |
+| D7 | How is a talk released (`SPEC.md` R17)? | The release is a note in the store: token, first message, time, number of messages left. `a2a send --talk` asks the store before the countdown and once more after it, in one step with counting the message, so a stop always wins. Whether an answer belongs to the conversation is read from the stored messages. The windows are `src/talk-macos.js`; `"talk"` in `config.json` sets another program, which gets `release <to>` or `countdown <to> <seconds>` and the text on standard input. Decided 2026-12-29 |
 | D6 | Where are the messages kept on the laptop? | In one SQLite file, through Node's built-in `node:sqlite`, in place of `messages.jsonl` and `state.json`. Decided by side A on 2026-12-28 while the store was designed. Only `src/store.mjs` opens that file; every other part uses the store's calls |
 
 ## 2. Things we have to try first
@@ -118,6 +119,7 @@ src/dialog.mjs          show the text, return the owner's click
 src/watch.mjs           the live log
 src/laptop.mjs          settings, and the one function that fetches
 src/wait.mjs            the listener of a default session
+src/talk.mjs            a released talk: what may leave without a click
 commands/a2a.md         the short command file for Claude Code
 server/                 ntfy settings and the command list for the server's owner
 tests/                  one file per acceptance test, plus a stand-in ntfy
@@ -130,7 +132,7 @@ Files on each laptop, in `~/.a2a`, readable only by its owner:
 
 | File | Content |
 |---|---|
-| `config.json` | `server`, `self` and `peer` (the two names), `selfTopic` and `peerTopic`. Optional: `dialog` and `notify`, each a list of the program and its arguments. The README has an example |
+| `config.json` | `server`, `self` and `peer` (the two names), `selfTopic` and `peerTopic`. Optional: `dialog`, `notify` and `talk`, each a list of the program and its arguments. The README has an example |
 | `token` | The ntfy token |
 | `key` | The message key |
 | `messages.db` | One SQLite file: the messages of both sides as readable text, whether each was read, the ID of the last message fetched, and which session listens |
@@ -306,6 +308,7 @@ protection removed (`SPEC.md` section 7). Tests that need no model call run in
 | 3 | `store.mjs` | T9, T24, T36 | |
 | 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28, T33, T34, T37, T38 | P7 |
 | 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31, T32, T35 | P8 |
+| 5b | `talk.mjs` | T39 to T44. By hand, still open: `tests/by-hand/talk.mjs`, with a really locked screen and real clicks | |
 | 6 | `commands/a2a.md` | Tried by hand in one real session | |
 | 7 | `server/` | T5, T6, T10, T14, T16, T20, T7 at full size | P2 to P4 |
 | 8 | Both sides review the code, the server's owner sets up ntfy, the tests between the two laptops | T2, T12, T24, T25 | side B |

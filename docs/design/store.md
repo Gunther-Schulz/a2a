@@ -72,6 +72,12 @@ function returning the time.
   is not called. Returns `{ printed, lost }`; `printed` is a number, `lost` is true only in that case.
 - **`async readOne(id, print)`**: calls `print([record])` for one received or sent message, read
   or not, then marks it read and returns `true`. Returns `false` without printing if the ID is unknown or deleted. It does not wait at `readers.lock`.
+- **`peek(id)`**: the record of one message without marking it, or `null`.
+- **`startTalk({ root, minutes, messages })`**: releases the conversation that began with message
+  `root` and returns a new random token; an earlier release ends. **`checkTalk(token, re)`**: why an
+  answer to `re` is not covered: `ended`, `used-up`, `other-talk`, or `null` if it is.
+  **`useTalk(token, re)`**: the same, and counts one message if it is covered, in one transaction.
+  **`stopTalk()`** ends the release, whoever has it.
 - **`unreadCount()`**: unread messages, without withheld ones.
 - **`history()`**: all records, by `t` or `at`, oldest first.
 - **`newSince(n)`**: `{ records, last }`: what was stored, received, sent and withheld, after position `n`, in the order it was

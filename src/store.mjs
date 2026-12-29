@@ -61,6 +61,9 @@ const SQL = {
   mark: "UPDATE messages SET done = 1 WHERE pos = ? AND done = 0",
   forget: `${FORGET} WHERE id = ? AND kind IS NOT NULL`,
   forgetAll: `${FORGET} WHERE kind IN ('in', 'out')`,
+  // Whether an answer to message 1 belongs to the conversation that began with message 2.
+  inTalk: `WITH RECURSIVE up(id, re) AS (SELECT id, re FROM messages WHERE id = ? AND kind = 'in'
+    UNION SELECT m.id, m.re FROM messages m JOIN up ON m.id = up.re) SELECT 1 FROM up WHERE id = ?`,
   tellAll: "UPDATE messages SET done = 1, text = NULL WHERE kind = 'held'",
 };
 
@@ -116,6 +119,16 @@ function makeStore(db, file, clean, now) {
   function checkClean(text) {
     if (clean(text) !== text) throw new A2aError("not-clean");
   }
+
+  // Why this release does not cover an answer to message `re`, or null.
+  function talkProblem(talk, token, re) {
+    if (talk === null || token !== talk.token) return "ended";
+    // A clock that was put back does not make it longer.
+    if (now() < talk.from || now() >= talk.until) return "ended";
+    if (talk.left <= 0) return "used-up";
+    return q.inTalk.get(re, talk.root) === undefined ? "other-talk" : null;
+  }
+  const talk = () => JSON.parse(state("talk"));
 
   transaction(prune);
 
@@ -198,6 +211,12 @@ function makeStore(db, file, clean, now) {
       return true;
     },
 
+    // One message, without marking it as read. Null if it is unknown or deleted.
+    peek(id) {
+      const row = q.one.get(id);
+      return row === undefined ? null : toRecord(row);
+    },
+
     unreadCount: () => q.count.get().n,
     history: () => q.history.all().map(toRecord),
 
@@ -228,6 +247,23 @@ function makeStore(db, file, clean, now) {
     },
     isListener,
     stopListening: () => { q.setState.run("listener", null); },
+
+    // The released talk (SPEC.md R17). There is one at most; a new one replaces it.
+    startTalk({ root, minutes, messages }) {
+      const token = crypto.randomBytes(16).toString("hex"), from = now();
+      q.setState.run("talk", JSON.stringify({ token, root, from, until: from + minutes * 60000, left: messages }));
+      return token;
+    },
+    checkTalk: (token, re) => talkProblem(talk(), token, re),
+    // Asks once more and counts the message, in one step: a stop that came first wins.
+    useTalk(token, re) {
+      return transaction(() => {
+        const current = talk(), problem = talkProblem(current, token, re);
+        if (problem === null) q.setState.run("talk", JSON.stringify({ ...current, left: current.left - 1 }));
+        return problem;
+      });
+    },
+    stopTalk: () => { q.setState.run("talk", null); },
 
     holdWatch() {
       const lock = tryLock(file("watch.lock"), CHECK_MS);

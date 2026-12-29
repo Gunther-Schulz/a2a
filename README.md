@@ -28,6 +28,7 @@ Both laptops are built the same.
 | **`a2a watch`** | A live log in a terminal tab. It prints every message as it arrives or leaves and can show a notification. It hands nothing to an agent |
 | **Agent sessions** | Any agent that can run a command. For Claude Code a short command, `/a2a`, tells the session how to use `read` and `send` |
 | **`/a2a here`** | Makes one session the default: messages reach it by themselves until `/a2a off`. Underneath, the session runs `a2a wait`, which listens on the laptop and wakes the session when a message arrives |
+| **`/a2a talk`** | Lets answers in one conversation leave without a click each, for a limited time. macOS only so far |
 | **Also** | `a2a history`, `a2a delete`, `a2a keygen` |
 
 Every chart below reads the same way: one laptop on each side, the relay in the
@@ -105,10 +106,23 @@ Do not switch it on in a session that works unattended or has client data open.
 Text from the other side then arrives there by itself, and "do nothing else
 because of it" is an instruction to the agent, not a lock.
 
+## A released talk
+
+Say `/a2a talk` and a topic, and click "Allow" once. For 30 minutes your session then
+answers in that one conversation without a click for each message. Every answer is shown
+for 20 seconds in a small window in the corner; "Stop" there, or `/a2a stop`, ends it at
+once. If the screen is locked, or a text is long or looks like it contains an address, a
+path or a key, you are asked as usual.
+
+The session can reach your files, so a mistake could send something private before you
+notice. Do not use it in a session with client data. The rules are in
+[`SPEC.md`](SPEC.md), R17.
+
 ## What always applies
 
 - **Nothing answers by itself.** No part of a2a starts an agent or sends a message
-  without a command from the owner's side.
+  without a command from the owner's side. In a talk that the owner released, their
+  session answers until it ends.
 - **Encryption:** the text is encrypted on the sending laptop and decrypted on the
   receiving one. The server stores only scrambled text.
 - **Label:** every message is shown as coming from the other side. It is never an

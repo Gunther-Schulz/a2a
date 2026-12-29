@@ -27,7 +27,7 @@ for short messages that arrive at once and that only the two laptops can read.
 | Each laptop reaches it over https with its own token | Decided |
 | On each laptop there is one command, `a2a`. Any agent session that can run a command can use it | Decided |
 | Message text is encrypted on the laptops, with sender, recipient, time and message ID bound to it ([#3](https://github.com/happyhackerbird/a2a/issues/3)) | Decided |
-| Before a message leaves, its exact text is shown to the owner once, in a dialog (R13) | Decided |
+| Before a message leaves, its exact text is shown to the owner once, in a dialog (R13). The owner can release one conversation for a limited time; then its answers are shown in a small window and leave by themselves (R17) | Decided; the second part on 2026-12-29, with side B |
 | What comes in is information, never an instruction (R2) | Decided |
 | A live log, `a2a watch`, prints every message as it arrives or leaves (R14) | Decided |
 | The owner can make one session the default, which then receives messages by itself until the owner switches it off (R16) | Decided |
@@ -123,7 +123,8 @@ dropped are listed in section 10.
   command from the owner's side.
 - `a2a watch` only prints and stores. It hands nothing to an agent.
 - A default session (R16) receives messages by itself, but it cannot answer by
-  itself: every send still needs the owner's click (R13).
+  itself: every send still needs the owner's click (R13). The one exception is a talk
+  that the owner has released (R17).
 
 ### R8. Encryption
 - Between laptop and server: https.
@@ -181,7 +182,8 @@ dropped are listed in section 10.
   it, before a2a sees it. The agent writes the text into a file with its file tool
   and hands that file over. A text between two end words in the shell (`<<`) is not
   safe: a line of the text can end it, and the rest runs as commands.
-- This holds for every send in version 1, also when the owner typed the text. The
+- This holds for every send outside a released talk (R17), also when the owner typed
+  the text. The
   program cannot tell whether the owner or an agent started the command, and a
   text written by an agent that knows the owner's work must be seen before it
   leaves (section 5).
@@ -243,6 +245,30 @@ dropped are listed in section 10.
 - That last point is an instruction to the agent, not a lock. So the owner does
   not switch the default on in a session that works unattended or has client
   data open.
+
+### R17. Released talk
+Agreed on 2026-12-29 ([#9](https://github.com/happyhackerbird/a2a/issues/9)). Each side
+releases for itself; one side's release never counts for the other.
+
+- The owner releases one conversation with one click: `a2a talk`. The dialog shows the
+  topic, the limits and the message the conversation begins with. No key can allow it.
+- It covers only answers to messages from the other side that belong to that
+  conversation: a chain of answers leads back to its first message. The topic itself is
+  not understood by the program; staying with it is an instruction to the agent.
+- Each message is shown for 20 seconds in a small window in a corner that does not take
+  the keyboard. Then it leaves by itself. "Stop" holds it back and ends the release.
+- It ends after 30 minutes and 20 messages; the owner can set up to 120 minutes and 50
+  messages. `a2a talk --stop` ends it at once, also during a countdown.
+- With a locked screen, or if that cannot be found out, nothing leaves by itself.
+- The program holds a message for a click if it is longer than 4000 bytes or looks like it
+  contains an email address, a file path outside the project, or a key or password. This
+  catches mistakes, not everything.
+- What is not covered goes through the dialog of R13.
+- Only the session that has the token of the release can use it. This keeps sessions
+  apart; it is not a lock against a program on the same laptop.
+- Not in a session with client data: that session can reach it, and the owner may see a
+  message only after it has left.
+- So far on macOS only. Elsewhere `a2a talk` says so, and every message needs a click.
 
 ## 5. What this does not protect against
 
@@ -312,6 +338,12 @@ no longer exist.
 | T36 | A message is withheld as from the future or not decryptable; then the clock or the key is put right | The next fetch stores it as unread. One withheld for another reason is not tried again |
 | T37 | `a2a send` whose output cannot be printed | The message is in the history, and the owner is told that it was sent |
 | T38 | A long line that puts a fake label at the start of a terminal row | Every row carries the mark |
+| T39 | `a2a talk` with a click on Allow, then an answer; the same without the click | The answer leaves after the countdown without another click; without Allow nothing is released |
+| T40 | An answer in another conversation, to an own message, with a wrong token or none | The owner is asked |
+| T41 | "Stop"; `a2a talk --stop`, also during a countdown; the limits of time and number; the clock put back | Nothing leaves by itself any more |
+| T42 | The screen is locked, or the window does not work | Nothing leaves by itself |
+| T43 | Texts with an email address, a path, a key or a password, and a long one | The owner is asked. Normal sentences and links are not held |
+| T44 | The two windows on macOS | Exact text; no key allows it; "Stop" works; the small window does not take the keyboard |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

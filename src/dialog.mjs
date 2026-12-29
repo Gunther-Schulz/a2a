@@ -18,12 +18,17 @@ const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 // standard input, and the recipient and the ID of the answered message (or an
 // empty text) as its last two arguments. It has to print "send" or "cancel" and
 // end with status 0. Anything else counts as a dialog that did not work.
-export function askOwner({ text, to, answers = "", command = DIALOG }) {
+export async function askOwner({ text, to, answers = "", command = DIALOG }) {
+  return (await runDialog({ command, args: [to, answers], text, answers: ["send", "cancel"] })) === "send";
+}
+
+// Runs one of the windows and returns what it printed, which has to be one of `answers`.
+export function runDialog({ command, args: more, text, answers }) {
   return new Promise((done, failed) => {
     const broken = (why) => failed(Object.assign(new Error(`Nothing was sent. The dialog did not work: ${why}`), { dialog: true }));
     if (!command?.length) return broken("no dialog command is set for this system");
     const [program, ...args] = command;
-    const child = spawn(program, [...args, to, answers], { stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(program, [...args, ...more], { stdio: ["pipe", "pipe", "ignore"] });
     // If a2a is stopped while it waits, the dialog closes with it.
     const stop = (signal) => { child.kill(); clean(); process.kill(process.pid, signal); };
     const clean = () => SIGNALS.forEach((s) => process.off(s, stop));
@@ -36,8 +41,7 @@ export function askOwner({ text, to, answers = "", command = DIALOG }) {
     child.on("close", (status, signal) => {
       clean();
       const answer = said.trim();
-      if (status === 0 && answer === "send") return done(true);
-      if (status === 0 && answer === "cancel") return done(false);
+      if (status === 0 && answers.includes(answer)) return done(answer);
       broken(signal ? "it was closed" : `it ended with status ${status} and no answer`);
     });
   });

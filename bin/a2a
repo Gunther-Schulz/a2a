@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { askOwner } from "../src/dialog.mjs";
 import { MAX_TEXT_BYTES, cleanText, makeKey, prepareText, sealEnvelope } from "../src/envelope.mjs";
-import { UserError, format, home, openLaptop, openLaptopStore, print } from "../src/laptop.mjs";
+import { UserError, format, home, openLaptop, openLaptopStore, print, readConfig } from "../src/laptop.mjs";
 import { NtfyError } from "../src/ntfy.mjs";
 import { NOTHING_UNREAD } from "../src/store.mjs";
+import { DEFAULT_MESSAGES, DEFAULT_MINUTES, MAX_MESSAGES, MAX_MINUTES, WINDOWS, askRelease, countdown, needsClick } from "../src/talk.mjs";
 import { wait, waitOff } from "../src/wait.mjs";
 import { watch } from "../src/watch.mjs";
 
@@ -19,6 +20,11 @@ const USAGE = `Usage:
   a2a wait [--for <minutes>]      wait for the next message, for a default session
   a2a wait --again <token>        the same once more; it does not take the role from another session
   a2a wait --off                  no session is the default any more
+  a2a talk --re <id> [--minutes <n>] [--messages <n>] "topic"
+                                  let answers in this conversation leave without a click each
+  a2a talk --stop                 end that at once
+  a2a send --talk <token> --re <id>
+                                  send an answer in the released conversation
   a2a history                     print all messages on this laptop
   a2a delete <id> | --all         delete messages from this laptop
   a2a keygen                      make the message key, once and on one laptop only
@@ -33,14 +39,17 @@ const REASONS = {
 const usage = (why) => Object.assign(new UserError(`${why}\n\n${USAGE.trimEnd()}`), { status: 2 });
 
 const commands = {
-  async send({ re }, texts) {
+  async send({ re, talk }, texts) {
     if (texts.length > 1) throw usage("Put the text in quotation marks, or hand it over on standard input");
     if (re !== undefined && !/^[0-9a-f]{32}$/.test(re)) throw new UserError("--re needs the ID of a message, as a2a read shows it");
+    if (talk !== undefined && re === undefined) throw usage("--talk needs --re: only answers can leave without a click");
     const text = prepareText(texts.length ? texts[0] : await readInput());
     // Opened before the dialog, so that nobody clicks for a message that cannot leave.
-    const { config: { self, peer, dialog }, key, ntfy, store } = openLaptop();
+    const { config: { self, peer, dialog, talk: windows }, key, ntfy, store } = openLaptop();
     try {
-      if (!(await askOwner({ text, to: peer, answers: re, command: dialog }))) throw new UserError("Not sent: Send was not clicked");
+      const why = talk === undefined ? null : await withoutClick({ store, talk, re, text, to: peer, windows });
+      if (why !== null) console.error(`[a2a] The owner is asked for this one: ${why}.`);
+      if ((talk === undefined || why !== null) && !(await askOwner({ text, to: peer, answers: re, command: dialog }))) throw new UserError("Not sent: Send was not clicked");
       const { wire, header } = sealEnvelope({ key, from: self, to: peer, now: Date.now(), re: re ?? null, text });
       await ntfy.publish(wire);
       try { store.addSent({ id: header.id, from: self, to: peer, t: header.t, re: header.re, text }); }
@@ -48,6 +57,28 @@ const commands = {
       // Stored first: what has left must be in the history, whatever happens to this line.
       try { await print(`[a2a] Sent to ${peer}, id ${header.id}.\n`); }
       catch { throw new UserError("The message was sent and stored, but that could not be printed. Do not send it again"); }
+    } finally { store.close(); }
+  },
+
+  async talk({ stop, re, minutes = String(DEFAULT_MINUTES), messages = String(DEFAULT_MESSAGES) }, topics) {
+    if (stop) {
+      if (topics.length) throw usage("a2a talk --stop takes nothing more");
+      const store = openLaptopStore();
+      try { store.stopTalk(); } finally { store.close(); }
+      return print("[a2a] No talk is released now. Every message needs a click.\n");
+    }
+    if (topics.length !== 1) throw usage("a2a talk needs the topic, in quotation marks");
+    if (!/^[0-9a-f]{32}$/.test(re ?? "")) throw usage("--re needs the ID of the message the conversation begins with");
+    const limits = { minutes: wholeNumber("minutes", minutes, MAX_MINUTES), messages: wholeNumber("messages", messages, MAX_MESSAGES) };
+    const { peer, talk: windows = WINDOWS } = readConfig(), store = openLaptopStore();
+    try {
+      if (!windows) throw new UserError("A talk cannot be released on this system yet. Every message needs a click");
+      const first = store.peek(re);
+      if (!first) throw new UserError("There is no message with this ID on this laptop");
+      const text = cleanText(`Topic: ${topics[0]}\n${limits.minutes} minutes and ${limits.messages} messages at most.\n\nOnly answers in the conversation that began with this message from ${first.kind === "in" ? peer : "you"}:\n\n${first.text}`);
+      if (!(await askRelease({ text, to: peer, command: windows }))) throw new UserError("Not released: Allow was not clicked");
+      const token = store.startTalk({ root: re, ...limits });
+      await print(`[a2a] Released for ${limits.minutes} minutes and ${limits.messages} messages. Answer with: a2a send --talk ${token} --re <id>\n`);
     } finally { store.close(); }
   },
 
@@ -108,7 +139,35 @@ const commands = {
     await print(`[a2a] The message key is in ${file}. Share it with the other side through the password manager, never in a message.\n`);
   },
 };
-const OPTIONS = { send: { re: { type: "string" } }, delete: { all: { type: "boolean" } }, wait: { off: { type: "boolean" }, again: { type: "string" }, for: { type: "string" } } };
+const OPTIONS = { send: { re: { type: "string" }, talk: { type: "string" } },
+  talk: { stop: { type: "boolean" }, re: { type: "string" }, minutes: { type: "string" }, messages: { type: "string" } },
+  delete: { all: { type: "boolean" } }, wait: { off: { type: "boolean" }, again: { type: "string" }, for: { type: "string" } } };
+
+function wholeNumber(name, text, max) {
+  if (!/^[1-9]\d{0,3}$/.test(text) || Number(text) > max) throw usage(`--${name} needs a whole number, ${max} at most`);
+  return Number(text);
+}
+
+const NOT_COVERED = { "ended": "the talk is not released any more", "used-up": "the released number of messages is used up", "other-talk": "it does not answer a message of the released conversation" };
+
+// Null if the message may leave without a click, else why not. It ends with an error
+// if the owner stops it.
+async function withoutClick({ store, talk, re, text, to, windows }) {
+  const problem = store.checkTalk(talk, re);
+  if (problem) return NOT_COVERED[problem];
+  const sign = needsClick(text);
+  if (sign) return sign;
+  const answer = await countdown({ text, to, command: windows });
+  if (answer === "locked") return "the screen is locked";
+  if (answer !== "send") {
+    store.stopTalk();
+    throw new UserError("Not sent: the owner stopped the talk. Every message needs a click again");
+  }
+  // The owner may have stopped it elsewhere during the countdown.
+  const late = store.useTalk(talk, re);
+  if (late) throw new UserError(`Not sent: ${NOT_COVERED[late]}`);
+  return null;
+}
 
 // What is on the laptop is printed even without the server, but never silently.
 async function tryFetch(fetchNew) {

@@ -7,8 +7,9 @@ messages.
 
 The name is only a name: a2a does not use the A2A protocol.
 
-**Status:** built and tested on one laptop with a stand-in for the server. Not yet
-reviewed by both sides, not yet run between two laptops, and the server is not set up.
+**Status:** built, reviewed by side B, and in use between two laptops for harmless
+test messages. The tests that `SPEC.md` asks for between the two real laptops and from
+the internet are not recorded yet.
 
 - [`SPEC.md`](SPEC.md): what the system must do, and the acceptance tests.
 - [`BUILD.md`](BUILD.md): how we plan to build it.
@@ -114,8 +115,8 @@ because of it" is an instruction to the agent, not a lock.
   instruction from the session's own user, whatever it says.
 - **Only two people:** each person can write only to their own topic, so nobody
   else can send, and nobody can send under the other's name.
-- **Withheld:** a message that is not encrypted, was changed or is a repeat is
-  never printed as a message. The owner is told.
+- **Withheld:** a message that is not encrypted or was changed is never printed as a
+  message. The owner is told. A repeat is skipped quietly.
 - **Text is only text:** control characters are removed on arrival, so a message
   cannot clear the screen or imitate the label. The text is handed to the dialog
   as data, so nothing in it can start a command.

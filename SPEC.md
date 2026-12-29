@@ -2,7 +2,7 @@
 
 Status: 2026-12-28, version 2 of the design, proposed by side B and agreed by side A
 the same day. It replaces the design with a separate inbox agent; section 10 lists
-what changed. Nothing is built yet. How we plan to build it is in `BUILD.md`.
+what changed. How it is built, and what is still open, is in `BUILD.md`.
 
 The name is only a name. a2a does not use the A2A protocol.
 
@@ -66,8 +66,7 @@ a message by itself.
 
 ## 4. Requirements
 
-Nothing below is built yet. What is said about ntfy comes from its documentation;
-it has not been run by us yet. Numbers that the earlier design used and this one
+What we have tried and tested of this is in `BUILD.md`. Numbers that the earlier design used and this one
 dropped are listed in section 10.
 
 ### R1. Only when the owner asks
@@ -133,6 +132,9 @@ dropped are listed in section 10.
   covered by the same encryption call as additional authenticated data.
 - A message that is unencrypted, changed or relabelled is withheld: it is not
   printed by `a2a read`, and the owner is told.
+- A message can also be withheld because of this laptop: its clock is behind, or it
+  has the wrong key. Such a message is kept, still encrypted, for 7 days and checked
+  again at every fetch. Once it passes, it is a normal unread message.
 - The receiving laptop remembers the IDs of messages it has stored and skips a
   repeat of them, also after the message was deleted there. A repeat is skipped
   quietly, without telling the owner: ntfy hands out the same message more than
@@ -144,6 +146,7 @@ dropped are listed in section 10.
   connection, or the next time a command runs, it asks ntfy for everything after
   that.
 - A message counts as read only after `a2a read` has printed it.
+- A message that was sent is stored before anything about it is printed.
 - Limit: a message that no laptop fetches within 7 days is gone from the server.
 
 ### R10. Smaller surface
@@ -206,7 +209,9 @@ dropped are listed in section 10.
 - The same is done to a text before it is shown in the dialog and sent, so what
   the owner sees is what leaves.
 - Every line of a message is printed with a fixed mark in front of it. A message
-  therefore cannot imitate the label of R2 or the start of another message.
+  therefore cannot imitate the label of R2 or the start of another message. In a
+  terminal long lines are broken by a2a, so that every row has the mark. Limit: a
+  window made narrower later breaks them again, without the mark.
 - The text is handed to the dialog as data. It is never built into a command
   line, so quotation marks, backticks or line breaks in a text cannot start a
   command. The dialog and the notification are started without a shell.
@@ -223,6 +228,9 @@ dropped are listed in section 10.
   no network. It watches the messages that `a2a watch` stores on the laptop, and
   when one arrives it prints it and ends, which wakes the session. The session
   then starts it again. So a default session needs `a2a watch` running.
+- Only `/a2a here` takes the role. A session that starts `a2a wait` again passes on
+  what the first run printed (`--again`), and it ends at once if the role was
+  switched off or moved in the meantime.
 - An agent's program stops a background command after a time limit; for Claude
   Code that is 2 hours at most. So `a2a wait` ends by itself shortly before that,
   with a plain line that nothing arrived, and the session starts it again. A
@@ -300,6 +308,10 @@ no longer exist.
 | T32 | `a2a wait` runs for its full time and no message arrives | It ends by itself with a line that nothing arrived, and a later message is not lost |
 | T33 | A text that holds the shell's end word followed by a command, sent the way `commands/a2a.md` says | No command runs, and `a2a send` gets the text unchanged |
 | T34 | A text with hidden characters (U+E0000 to U+E0FFF), sent, and the same arriving from a changed program | The dialog and `a2a read` show the text without them |
+| T35 | While the default session handles a message, the owner says `here` in another session, or `off`; then the first session starts `a2a wait --again` | It ends at once; the other session keeps the role, or no session has it |
+| T36 | A message is withheld as from the future or not decryptable; then the clock or the key is put right | The next fetch stores it as unread. One withheld for another reason is not tried again |
+| T37 | `a2a send` whose output cannot be printed | The message is in the history, and the owner is told that it was sent |
+| T38 | A long line that puts a fake label at the start of a terminal row | Every row carries the mark |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

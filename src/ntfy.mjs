@@ -14,7 +14,9 @@ export class NtfyError extends Error {
 }
 
 export function createNtfy({ server, token, readTopic, writeTopic, timeoutMs = 30_000 }) {
-  const base = new URL(server);
+  let base;
+  try { base = new URL(server); }
+  catch { throw new NtfyError("The server address is not valid. It must start with https://", { refused: true }); }
   if (base.protocol !== "https:" && !(base.protocol === "http:" && LOOPBACK.has(base.hostname)))
     throw new NtfyError("The server address must start with https", { refused: true });
   if (!token) throw new NtfyError("There is no ntfy token on this laptop", { refused: true });

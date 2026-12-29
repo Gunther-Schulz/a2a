@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { askOwner } from "../src/dialog.mjs";
 import { MAX_TEXT_BYTES, cleanText, makeKey, prepareText, sealEnvelope } from "../src/envelope.mjs";
-import { UserError, home, openLaptop, openLaptopStore, print } from "../src/laptop.mjs";
+import { UserError, format, home, openLaptop, openLaptopStore, print } from "../src/laptop.mjs";
 import { NtfyError } from "../src/ntfy.mjs";
-import { NOTHING_UNREAD, formatRecord } from "../src/store.mjs";
+import { NOTHING_UNREAD } from "../src/store.mjs";
 import { wait, waitOff } from "../src/wait.mjs";
 import { watch } from "../src/watch.mjs";
 
@@ -17,6 +17,7 @@ const USAGE = `Usage:
   a2a read [<id>]                 print unread messages, or one message again
   a2a watch                       the live log, in a terminal tab of its own
   a2a wait [--for <minutes>]      wait for the next message, for a default session
+  a2a wait --again <token>        the same once more; it does not take the role from another session
   a2a wait --off                  no session is the default any more
   a2a history                     print all messages on this laptop
   a2a delete <id> | --all         delete messages from this laptop
@@ -42,16 +43,18 @@ const commands = {
       if (!(await askOwner({ text, to: peer, answers: re, command: dialog }))) throw new UserError("Not sent: Send was not clicked");
       const { wire, header } = sealEnvelope({ key, from: self, to: peer, now: Date.now(), re: re ?? null, text });
       await ntfy.publish(wire);
-      await print(`[a2a] Sent to ${peer}, id ${header.id}.\n`);
       try { store.addSent({ id: header.id, from: self, to: peer, t: header.t, re: header.re, text }); }
       catch { throw new UserError("The message was sent, but could not be stored on this laptop. Do not send it again"); }
+      // Stored first: what has left must be in the history, whatever happens to this line.
+      try { await print(`[a2a] Sent to ${peer}, id ${header.id}.\n`); }
+      catch { throw new UserError("The message was sent and stored, but that could not be printed. Do not send it again"); }
     } finally { store.close(); }
   },
 
   async read(_, [id, ...more]) {
     if (more.length) throw usage("a2a read takes one ID at most");
     const { config, store, fetchNew } = openLaptop();
-    const show = (records) => print(records.map((r) => formatRecord(r, config)).join("") || NOTHING_UNREAD);
+    const show = (records) => print(format(records, config) || NOTHING_UNREAD);
     try {
       if (id !== undefined) {
         if (await store.readOne(id, show)) return;
@@ -69,7 +72,7 @@ const commands = {
     const { config, store, fetchNew } = openLaptop();
     try {
       await tryFetch(fetchNew);
-      await print(store.history().map((r) => formatRecord(r, config)).join("") || "[a2a] No messages.\n");
+      await print(format(store.history(), config) || "[a2a] No messages.\n");
     } finally { store.close(); }
   },
 
@@ -87,11 +90,12 @@ const commands = {
     await watch();
   },
 
-  async wait({ off, for: minutes = "110" }, more) {
-    if (more.length) throw usage("a2a wait takes only --for or --off");
+  async wait({ off, again, for: minutes = "110" }, more) {
+    if (more.length) throw usage("a2a wait takes only --for, --again or --off");
     if (off) return waitOff();
     if (!(Number(minutes) > 0 && Number(minutes) <= 1440)) throw usage("--for needs a number of minutes, 1440 at most");
-    await wait(Number(minutes));
+    if (again !== undefined && !/^[0-9a-f]{32}$/.test(again)) throw usage("--again needs what the last a2a wait printed");
+    await wait(Number(minutes), again);
   },
 
   // Does not show the key: this may run in an agent's session.
@@ -104,7 +108,7 @@ const commands = {
     await print(`[a2a] The message key is in ${file}. Share it with the other side through the password manager, never in a message.\n`);
   },
 };
-const OPTIONS = { send: { re: { type: "string" } }, delete: { all: { type: "boolean" } }, wait: { off: { type: "boolean" }, for: { type: "string" } } };
+const OPTIONS = { send: { re: { type: "string" } }, delete: { all: { type: "boolean" } }, wait: { off: { type: "boolean" }, again: { type: "string" }, for: { type: "string" } } };
 
 // What is on the laptop is printed even without the server, but never silently.
 async function tryFetch(fetchNew) {

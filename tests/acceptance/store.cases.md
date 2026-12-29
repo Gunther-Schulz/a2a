@@ -141,3 +141,11 @@ Each line: number. what goes in → what must come out (requirement).
 88. Text ending with a line feed and with an empty middle line → every line, also the empty and the last, starts with `| ` (R15, T27).
 89. A text line that imitates the label → printed as `| [a2a] Message from …` (R2, T27).
 90. A time of …:00.999 → shown as …:00Z, cut off, not rounded (operator answer 7).
+91. With `columns` 20 and 80: long words, sentences, wide characters, tabs and a fake label after many spaces → every row starts with `| ` and fits, no character other than white space is lost (R15, T38).
+
+## Withheld for a reason that can pass
+
+92. `from-future` and `undecryptable`: `ingest([])` later, when `open` accepts → `{ added: 1, held: 0, skipped: 0 }`, `open` got the delivery as it came, the note is gone, the message is unread and in `newSince`; the same delivery again → skipped (R8, T36).
+93. Any other reason → `open` is not called again (R8, T36).
+94. Not tried after 7 days or after `deleteAll()`; still tried when the clock jumps ahead by a year before the next `ingest` (R8, T36).
+95. A kept one that turns out to be a repeat → skipped 1, no note left (R8).

@@ -1,8 +1,7 @@
 // `a2a watch`: the live log. It fetches, stores and prints. It never sends and
 // hands nothing to an agent (SPEC.md R7, R14).
 import { notify } from "./dialog.mjs";
-import { UserError, openLaptop, print } from "./laptop.mjs";
-import { formatRecord } from "./store.mjs";
+import { UserError, format, openLaptop, print } from "./laptop.mjs";
 
 const LOOK_MS = 500;
 
@@ -19,7 +18,7 @@ export async function watch() {
   const show = () => (busy = busy.then(async () => {
     const news = store.newSince(last);
     last = news.last;
-    for (const record of news.records) await print(formatRecord(record, config));
+    for (const record of news.records) await print(format([record], config));
     if (news.records.some((r) => r.kind === "in")) await notify({ from: config.peer, command: config.notify });
   }));
 

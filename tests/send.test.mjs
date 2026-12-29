@@ -73,6 +73,24 @@ describe("a2a send", { concurrency: 4 }, () => {
     assert.doesNotMatch(out, /[\u{E0000}-\u{E0FFF}]/u);
   });
 
+  test("T37: a message that was sent is in the history, also if that could not be printed", async (t) => {
+    const { server, one } = await twoLaptops(t), run = one.start(["send"], "hello");
+    run.child.stdout.destroy();
+    await run.ended;
+    assert.equal(posts(server), 1);
+    assert.match(run.err, /was sent.*Do not send it again/);
+    assert.doesNotMatch(run.err, /EPIPE|node:/);
+    assert.match((await one.run(["history"])).out, /\n\| hello\n/);
+  });
+
+  test("a server address without https gives a plain message", async (t) => {
+    const { one } = await twoLaptops(t), file = join(one.dir, "config.json"), config = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify({ ...config, server: "ntfy.example.com" }));
+    const { err, status } = await one.run(["read"]);
+    assert.equal(err, "[a2a] The server address is not valid. It must start with https://\n");
+    assert.equal(status, 1);
+  });
+
   test("a reply names its message, in the dialog and on the other side", async (t) => {
     const { one, two } = await twoLaptops(t);
     await one.run(["send", "question"]);

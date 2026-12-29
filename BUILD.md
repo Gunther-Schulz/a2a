@@ -1,7 +1,9 @@
 # Build plan
 
 Status: 2026-12-29, for version 2 of the design (`SPEC.md`). Built so far: stages 1
-to 7, except T14 from the internet and `/a2a` in a real session (stage 6).
+to 7, except T14 from the internet and `/a2a` in a real session (stage 6). Side B
+reviewed the code (issue 8), and its six findings are repaired. Open in stage 8: the
+tests between the two laptops.
 `SPEC.md` says what the system must do; this file says how we build it. If the two
 disagree, `SPEC.md` wins.
 
@@ -174,7 +176,10 @@ U+2029 become a line feed. The details are in `docs/design/envelope.md`.
 
 A message that fails check 1, 2, 3 or 5 is withheld: it is noted in the store
 with the reason and without its text, and the owner is told by
-`a2a watch` or by the next `a2a read`. It is never printed as a message.
+`a2a watch` or by the next `a2a read`. It is never printed as a message. For the
+reasons `from-future` and `undecryptable`, which can lie with this laptop's clock or
+key, the store keeps the encrypted line for 7 days and checks it again at every fetch.
+`a2a watch` reads the key when it starts, so it has to be restarted after a new key.
 
 A message that fails check 4 is a repeat and is skipped quietly, with no note and
 no word to the owner. Repeats are normal: ntfy v2.40.0, asked for everything
@@ -199,8 +204,8 @@ says so.
 **`a2a send "text"`, `a2a send --re <id>`.** Without a text on the command line it
 reads the text from standard input and drops one line break at the end, which the
 shell adds. Checks the size, runs the "dialog" command with the exact
-text, and stops unless the owner clicked to send. Then it encrypts, publishes and
-hands the message to the store.
+text, and stops unless the owner clicked to send. Then it encrypts, publishes,
+hands the message to the store, and only then prints that it was sent.
 
 **`a2a watch`.** Stays connected to ntfy, fetches as messages arrive, prints each
 one with time and sender, and runs the "notify" command. It also prints messages
@@ -216,6 +221,9 @@ about once a second whether something is unread. It never opens the store's
 files itself. When an unread message from the other side is there, it
 prints it like `a2a read`, marks it read and ends. Withheld messages do not end
 it. `a2a wait --off` removes the listener note, which ends a running listener.
+Its first line names `a2a wait --again <token>`, with the token the store gave this
+listener. With it a session goes on listening, and ends at once if that token no
+longer counts. Only a run without `--again` takes the role.
 After 110 minutes without a message it ends by itself and prints that nothing
 arrived, so it is not cut off by the time limit of the agent's program (Claude
 Code 2.1.358: 30 minutes by default, 2 hours at most, read in its tool
@@ -295,9 +303,9 @@ protection removed (`SPEC.md` section 7). Tests that need no model call run in
 | 0 | The trials of section 2 | | Docker, side B for P7 on their system |
 | 1 | `envelope.mjs`, with the cleaning of control characters | T11, T27 for the cleaning function | |
 | 2 | `ntfy.mjs` and the stand-in ntfy | T2, T12 | |
-| 3 | `store.mjs` | T9, T24 | |
-| 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28, T33, T34 | P7 |
-| 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31, T32 | P8 |
+| 3 | `store.mjs` | T9, T24, T36 | |
+| 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28, T33, T34, T37, T38 | P7 |
+| 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31, T32, T35 | P8 |
 | 6 | `commands/a2a.md` | Tried by hand in one real session | |
 | 7 | `server/` | T5, T6, T10, T14, T16, T20, T7 at full size | P2 to P4 |
 | 8 | Both sides review the code, the server's owner sets up ntfy, the tests between the two laptops | T2, T12, T24, T25 | side B |

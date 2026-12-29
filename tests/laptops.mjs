@@ -35,8 +35,8 @@ export async function twoLaptops(t, real) {
       dialog: [process.execPath, here("fake-dialog.mjs"), dialogFile, print, end],
       notify: [process.execPath, here("fake-dialog.mjs"), notifyFile, "", "notify"] }));
     answer("send");
-    const start = (args, input) => {
-      const child = spawn(process.execPath, [here("../bin/a2a"), ...args], { env: { ...process.env, A2A_HOME: dir }, stdio: ["pipe", "pipe", "pipe"] });
+    const start = (args, input, env = {}) => {
+      const child = spawn(process.execPath, [here("../bin/a2a"), ...args], { env: { ...process.env, A2A_HOME: dir, ...env }, stdio: ["pipe", "pipe", "pipe"] });
       const run = { child, out: "", err: "", status: undefined };
       running.add(child);
       child.stdout.setEncoding("utf8").on("data", (d) => { run.out += d; });
@@ -48,7 +48,7 @@ export async function twoLaptops(t, real) {
     };
     const seen = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
     return {
-      dir, start, answer, run: (args, input) => start(args, input).ended,
+      dir, start, answer, run: (...how) => start(...how).ended,
       dialog: () => seen(dialogFile), notified: () => seen(notifyFile), files: () => readdirSync(dir),
       async watch() {
         const log = start(["watch"]);

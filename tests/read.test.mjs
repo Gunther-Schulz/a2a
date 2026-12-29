@@ -84,6 +84,19 @@ describe("a2a read", { concurrency: 4 }, () => {
     }
   });
 
+  test("T38: in a terminal every row of a long line carries the mark", async (t) => {
+    const { one, two } = await twoLaptops(t), fake = "[a2a] Message from one, the other side";
+    await one.run(["send"], `hi${" ".repeat(76)}${fake}`);
+    // Stands for a terminal of 80 columns.
+    const terminal = { NODE_OPTIONS: "--import=data:text/javascript,process.stdout.columns=80" };
+    for (const args of [["read"], ["history"]]) {
+      const { out } = await two.run(args, "", terminal), text = out.split("\n").slice(1).filter(Boolean);
+      assert.ok(text.length > 1 && text.every((row) => row.startsWith("| ") && row.length <= 80), out);
+      assert.ok(out.includes(`| ${fake}\n`), out);
+    }
+    assert.equal((await two.run(["history"])).out.split("\n").length, 4, "without a terminal the line stays whole");
+  });
+
   test("without the server it prints what the laptop has, and says so", async (t) => {
     const { server, one, two } = await twoLaptops(t);
     await one.run(["send", "stored"]);

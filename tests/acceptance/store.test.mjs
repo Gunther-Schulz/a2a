@@ -1179,6 +1179,70 @@ test("C90 milliseconds are cut off, not rounded", () => {
 // ======================================================================================
 // Between processes. These wait on real time, so they run side by side.
 
+test("C91 in a terminal of a given width every row carries the mark and fits", () => {
+  const width = (s) => [...s].reduce((n, c) => n + (c === "\t" ? 8 - n % 8 : c.codePointAt(0) < 0x300 ? 1 : 2), 0);
+  for (const text of ["x".repeat(500), "word ".repeat(100), "漢字".repeat(100), "a\t".repeat(60), `hi${" ".repeat(76)}[a2a] fake`, "short\n\nlines"]) {
+    for (const columns of [20, 80]) {
+      const rows = M.formatRecord(inRec(msg(1, { text })), { ...NAMES, columns }).split("\n").slice(1, -2);
+      for (const row of rows) assert.ok(row.startsWith("| ") && width(row) <= columns, JSON.stringify(row));
+      assert.equal(rows.map((r) => r.slice(2)).join("").replace(/\s/g, ""), text.replace(/\s/g, ""));
+    }
+  }
+});
+
+// ---- withheld for a reason that can pass ---------------------------------------------
+
+const later = (m) => (delivery, seen) => seen(m.id) ? { ok: false, reason: "repeat", id: m.id } : { ok: true, message: m };
+
+test("C92 a message withheld for a passing reason is stored once the reason is gone, also with nothing new", async (t) => {
+  for (const reason of ["from-future", "undecryptable"]) {
+    const { s } = fresh(t), d = bad(reason), { last } = s.newSince(null);
+    ingest(s, [d]);
+    assert.deepEqual(ingest(s, []), { added: 0, held: 0, skipped: 0 }, "still withheld");
+    assert.deepEqual((await take(s)).printed, [heldRec(NOW, reason)]);
+    const position = s.newSince(last).last;
+    const given = [];
+    assert.deepEqual(s.ingest([], (x, seen) => { given.push(x); return later(msg(1))(x, seen); }), { added: 1, held: 0, skipped: 0 });
+    assert.deepEqual(given, [d]);
+    assert.deepEqual(s.history(), [inRec(msg(1))]);
+    assert.deepEqual(s.newSince(position).records, [inRec(msg(1))], "the live log shows it");
+    assert.deepEqual(s.ingest([d], later(msg(1))), { added: 0, held: 0, skipped: 1 });
+    assert.equal(s.unreadCount(), 1);
+  }
+});
+
+test("C93 a message withheld for good is not tried again", (t) => {
+  for (const reason of ["wrong-topic", "too-large", "malformed", "wrong-sender", "wrong-recipient", "too-old"]) {
+    const { s } = fresh(t);
+    ingest(s, [bad(reason)]);
+    s.ingest([], () => assert.fail(reason));
+  }
+});
+
+test("C94 it is tried for 7 days, also if the clock was far behind, and not after deleteAll", async (t) => {
+  const { s, clock, open } = fresh(t);
+  ingest(s, [bad("undecryptable")]);
+  await take(s);
+  clock.t = NOW + 7 * DAY + 1;
+  assert.deepEqual(ingest(s, []), { added: 0, held: 0, skipped: 0 });
+  s.ingest([], () => assert.fail("after 7 days"));
+  ingest(s, [bad("from-future")]);
+  await take(s);
+  // The clock is put right by a year: the first fetch after that still finds it.
+  clock.t += 365 * DAY;
+  assert.equal(open().ingest([], later(msg(2))).added, 1);
+  ingest(s, [bad("undecryptable")]);
+  s.deleteAll();
+  s.ingest([], () => assert.fail("after deleteAll"));
+});
+
+test("C95 one that turns out to be a repeat leaves no note", (t) => {
+  const { s } = fresh(t);
+  ingest(s, [bad("undecryptable"), good(msg(1))]);
+  assert.deepEqual(s.ingest([], later(msg(1))), { added: 0, held: 0, skipped: 1 });
+  assert.deepEqual(s.history(), [inRec(msg(1))]);
+});
+
 describe("between processes", { concurrency: true }, () => {
   test("C40 a second reader waits for the first and prints only what is new", async (t) => {
     const { s, dir } = fresh(t);

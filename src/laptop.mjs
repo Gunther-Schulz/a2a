@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { cleanText, openEnvelope, parseKey } from "./envelope.mjs";
 import { createNtfy } from "./ntfy.mjs";
-import { openStore } from "./store.mjs";
+import { formatRecord, openStore } from "./store.mjs";
 
 // An error whose message is meant for the owner.
 export class UserError extends Error {}
@@ -51,6 +51,9 @@ export function openLaptop() {
   }
   return { config, key, ntfy, store, fetchNew };
 }
+
+// The records as they are printed, broken to the width if this is a terminal.
+export const format = (records, { peer }) => records.map((r) => formatRecord(r, { peer, columns: process.stdout.columns })).join("");
 
 // Resolves only when the text is written, so that a message counts as read only
 // after it was printed (SPEC.md R9).

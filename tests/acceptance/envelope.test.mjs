@@ -14,7 +14,7 @@ const ID2 = "ffeeddccbbaa99887766554433221100";
 const TOPIC = "peer-topic";
 const KAT_WIRE = '{"v":1,"h":"eyJ2IjoxLCJpZCI6IjAwMTEyMjMzNDQ1NTY2Nzc4ODk5YWFiYmNjZGRlZWZmIiwiZnJvbSI6ImJvYiIsInRvIjoiYWxpY2UiLCJ0IjoxNzk4NDkxNjAwMDAwLCJyZSI6bnVsbH0=","n":"AQEBAQEBAQEBAQEB","c":"HoTl2/88k0QdtEji1C3oLMSLgZ3u"}';
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/u;
+const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E0FFF}]/u;
 
 // A random source that hands out the known-answer bytes and records what was asked.
 function katRandom() {
@@ -186,7 +186,8 @@ test("case 8: line breaks are settled before controls are removed", () => {
 
 test("case 9: both ends of every removed range are removed", () => {
   const removed = [0x0000, 0x0008, 0x000B, 0x000C, 0x001B, 0x001F, 0x007F, 0x0080, 0x0085, 0x009B,
-    0x009F, 0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202E, 0x2060, 0x2066, 0x2069, 0xFEFF];
+    0x009F, 0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202E, 0x2060, 0x2066, 0x2069, 0xFEFF,
+    0xE0000, 0xE0001, 0xE0020, 0xE007F, 0xE0100, 0xE01EF, 0xE0FFF];
   for (const c of removed) {
     assert.equal(cleanText(cp(c)), "", hex(c));
     assert.equal(cleanText("a" + cp(c) + "b"), "ab", hex(c));
@@ -196,14 +197,14 @@ test("case 9: both ends of every removed range are removed", () => {
     assert.equal(cleanText("x" + cp(c)), "x", hex(c));
   }
   for (let c = 0x007F; c <= 0x009F; c++) assert.equal(cleanText("x" + cp(c)), "x", hex(c));
-  for (const [lo, hi] of [[0x200B, 0x200F], [0x202A, 0x202E], [0x2060, 0x2069]]) {
+  for (const [lo, hi] of [[0x200B, 0x200F], [0x202A, 0x202E], [0x2060, 0x2069], [0xE0000, 0xE0FFF]]) {
     for (let c = lo; c <= hi; c++) assert.equal(cleanText("x" + cp(c)), "x", hex(c));
   }
 });
 
 test("case 10: the neighbours of every range stay", () => {
   for (const c of [0x0020, 0x007E, 0x00A0, 0x061B, 0x061D, 0x200A, 0x2010, 0x2027, 0x202F, 0x205F,
-    0x206A, 0xFEFE, 0xFFFD, 0x00AD, 0xFE0F]) {
+    0x206A, 0xFEFE, 0xFFFD, 0x00AD, 0xFE0F, 0xDFFFF, 0xE1000]) {
     assert.equal(cleanText("a" + cp(c) + "b"), "a" + cp(c) + "b", hex(c));
   }
 });

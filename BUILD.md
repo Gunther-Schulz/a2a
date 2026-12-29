@@ -14,7 +14,7 @@ Readers: whoever builds it, and side B for the review of the design choices.
 | D1 | Is there a background program? | No. `a2a read` and `a2a send` do their work and exit. The only thing that keeps running is `a2a watch`, in a terminal tab, if the owner starts it |
 | D2 | How does a session use a2a? | By running the `a2a` command. For Claude Code a short command file, `/a2a`, tells the session how |
 | D3 | When is the dialog shown? | For every `a2a send` (`SPEC.md` R13, T23). A check for a real terminal would not be enough, because a program can imitate one |
-| D4 | How does an agent hand over the text? | On standard input, never on the command line (`SPEC.md` R13). Decided 2026-12-28 |
+| D4 | How does an agent hand over the text? | On standard input, from a file that its file tool wrote, never on the command line or between end words in the shell (`SPEC.md` R13, T33). Decided 2026-12-28, the file on 2026-12-29 |
 | D5 | How does a default session get a message (`SPEC.md` R16)? | The session runs `a2a wait` in the background. It uses no network and asks the store for new messages; `a2a watch` stays the only connection to ntfy. When a message arrives it prints it and ends, and the agent's own program wakes the session. Decided 2026-12-28 |
 | D6 | Where are the messages kept on the laptop? | In one SQLite file, through Node's built-in `node:sqlite`, in place of `messages.jsonl` and `state.json`. Decided by side A on 2026-12-28 while the store was designed. Only `src/store.mjs` opens that file; every other part uses the store's calls |
 
@@ -169,7 +169,7 @@ that cleaned text is stored. `envelope.mjs` offers this as one function, which
 `a2a send` also uses before the dialog. Removed are: the C0 controls except line
 feed and tab, DEL, the C1 controls, and the Unicode characters that change text
 direction or are invisible formatting (U+200B to U+200F, U+202A to U+202E,
-U+2060 to U+2069, U+FEFF, U+061C). CR LF, a lone carriage return, U+2028 and
+U+2060 to U+2069, U+FEFF, U+061C, U+E0000 to U+E0FFF). CR LF, a lone carriage return, U+2028 and
 U+2029 become a line feed. The details are in `docs/design/envelope.md`.
 
 A message that fails check 1, 2, 3 or 5 is withheld: it is noted in the store
@@ -296,7 +296,7 @@ protection removed (`SPEC.md` section 7). Tests that need no model call run in
 | 1 | `envelope.mjs`, with the cleaning of control characters | T11, T27 for the cleaning function | |
 | 2 | `ntfy.mjs` and the stand-in ntfy | T2, T12 | |
 | 3 | `store.mjs` | T9, T24 | |
-| 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28 | P7 |
+| 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28, T33, T34 | P7 |
 | 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31, T32 | P8 |
 | 6 | `commands/a2a.md` | Tried by hand in one real session | |
 | 7 | `server/` | T5, T6, T10, T14, T16, T20, T7 at full size | P2 to P4 |

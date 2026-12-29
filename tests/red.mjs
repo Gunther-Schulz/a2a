@@ -45,6 +45,9 @@ const cases = [
   { in: "send", test: "T23: ", gone: "asking the owner", file: "bin/a2a",
     from: `if (!(await askOwner({ text, to: peer, answers: re, command: dialog })))`, to: `if (false)` },
   { in: "send", test: "T28: ", gone: "keeping the text as it is", file: "bin/a2a", from: `return cleanText(text).replace(/\\n$/, "");`, to: `return cleanText(text).trim().replace(/\\n+/g, "\\n");` },
+  { in: "send", test: "T33: ", gone: "handing the text over in a file", file: "commands/a2a.md",
+    from: `a2a send < "<the file>"\n`, to: `a2a send <<'END_OF_A2A_TEXT'\nThe text of the message.\nEND_OF_A2A_TEXT\n` },
+  { in: "send", test: "T34: ", gone: "removing characters that hide a text", file: "src/envelope.mjs", from: `\\u{E0000}-\\u{E0FFF}`, to: `` },
   { in: "read", test: "T2: ", gone: "fetching before reading", file: "bin/a2a", from: `await tryFetch(fetchNew);\n      await store.takeUnread(show);`, to: `await store.takeUnread(show);` },
   { in: "read", test: "T24: ", gone: "the label", file: "bin/a2a",
     from: `print(records.map((r) => formatRecord(r, config)).join("") || NOTHING_UNREAD)`, to: `print(records.map((r) => r.text + "\\n").join("") || NOTHING_UNREAD)` },
@@ -95,7 +98,7 @@ const run = (dir, c) => new Promise((done) => execFile(process.execPath,
 async function check(c) {
   const dir = mkdtempSync(join(tmpdir(), "a2a-red-"));
   try {
-    for (const d of ["bin", "src", "tests"]) cpSync(d, join(dir, d), { recursive: true });
+    for (const d of ["bin", "src", "tests", "commands"]) cpSync(d, join(dir, d), { recursive: true });
     const path = join(dir, c.file), code = readFileSync(path, "utf8");
     if (code.split(c.from).length !== 2) return "FAIL: the protection is not in the code exactly once";
     writeFileSync(path, code.replace(c.from, () => c.to));

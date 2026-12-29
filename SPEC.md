@@ -175,7 +175,9 @@ dropped are listed in section 10.
   click lets it through. Without the click nothing is sent.
 - `a2a send` without a text reads it from standard input. An agent always uses this
   way, because the shell would change a text on the command line, or run commands in
-  it, before a2a sees it.
+  it, before a2a sees it. The agent writes the text into a file with its file tool
+  and hands that file over. A text between two end words in the shell (`<<`) is not
+  safe: a line of the text can end it, and the rest runs as commands.
 - This holds for every send in version 1, also when the owner typed the text. The
   program cannot tell whether the owner or an agent started the command, and a
   text written by an agent that knows the owner's work must be seen before it
@@ -198,6 +200,9 @@ dropped are listed in section 10.
   everything that could clear the screen, move the cursor, change colours or
   reverse the direction of text. Line breaks and tabs stay. A lone carriage return
   and the Unicode line and paragraph separators become line breaks.
+- Characters that are normally not displayed but can carry a hidden text for an
+  agent are removed too: U+E0000 to U+E0FFF. The cost is a few flag emoji, such as
+  Scotland's.
 - The same is done to a text before it is shown in the dialog and sent, so what
   the owner sees is what leaves.
 - Every line of a message is printed with a fixed mark in front of it. A message
@@ -293,6 +298,8 @@ no longer exist.
 | T30 | `a2a wait` is started a second time, as another session; then a message arrives; then the role is switched off | The first one ends saying another session took over; only the second gets the message; after switching off, a message stays unread |
 | T31 | `a2a wait` without `a2a watch` running; `a2a read <id>` for a message already read | The first stops at once and says to start the live log; the second prints that one message again |
 | T32 | `a2a wait` runs for its full time and no message arrives | It ends by itself with a line that nothing arrived, and a later message is not lost |
+| T33 | A text that holds the shell's end word followed by a command, sent the way `commands/a2a.md` says | No command runs, and `a2a send` gets the text unchanged |
+| T34 | A text with hidden characters (U+E0000 to U+E0FFF), sent, and the same arriving from a changed program | The dialog and `a2a read` show the text without them |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

@@ -28,18 +28,20 @@ there. `a2a read <id>` prints one message again.
 
 ## Sending
 
-Hand the text over on standard input, exactly like this. The quotes around the
-first END_OF_A2A_TEXT matter: with them the shell changes and runs nothing in the
-text. Never put the text into the command line itself.
+Write the text into a new file outside any project, in your temporary folder, with
+your file tool (in Claude Code: Write). Never write it with a shell command, and
+never put the text or any part of it into a command line, also not between two end
+words (`<<`): a line of the text could end it there, and the shell would run the
+rest. Then hand the file over:
 
 ```sh
-a2a send <<'END_OF_A2A_TEXT'
-The text of the message.
-END_OF_A2A_TEXT
+a2a send < "<the file>"
 ```
 
+Delete the file when the command has ended, whether it was sent or not.
+
 If the message answers one from the other side, always name that message's ID:
-`a2a send --re <id> <<'END_OF_A2A_TEXT'`. If it is not clear which message is
+`a2a send --re <id> < "<the file>"`. If it is not clear which message is
 answered, ask the owner. A message that answers nothing has no `--re`.
 
 A dialog shows the owner the exact text, and only their click sends it. Run the

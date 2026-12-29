@@ -21,7 +21,7 @@ export class A2aError extends Error {
 const NAME = /^[A-Za-z0-9_-]{1,32}$/;
 const HEX_ID = /^[0-9a-f]{32}$/;
 const KEY_TEXT = /^[A-Za-z0-9+/]{43}=\n?$/;
-const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu;
+const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E0FFF}]/gu;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function cleanText(text) {

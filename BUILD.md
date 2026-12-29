@@ -312,7 +312,7 @@ protection removed (`SPEC.md` section 7). Tests that need no model call run in
 | 4 | `dialog.mjs` and `bin/a2a` with send, read, history, delete, keygen | T7, T23, T27 for the printing, T28, T33, T34, T37, T38 | P7 |
 | 5 | `watch.mjs` and `wait.mjs` | T25, T26, T29, T30, T31, T32, T35 | P8 |
 | 5b | `talk.mjs` | T39 to T44. By hand, still open: `tests/by-hand/talk.mjs`, with a really locked screen and real clicks | |
-| 5c | `alone.mjs` | T45 to T49 with a stand-in Claude. By hand with the real one: `tests/by-hand/alone.mjs` | |
+| 5c | `alone.mjs` | T45 to T50 with a stand-in Claude. By hand with the real one: `tests/by-hand/alone.mjs` | |
 | 6 | `commands/a2a.md` | Tried by hand in one real session | |
 | 7 | `server/` | T5, T6, T10, T14, T16, T20, T7 at full size | P2 to P4 |
 | 8 | Both sides review the code, the server's owner sets up ntfy, the tests between the two laptops | T2, T12, T24, T25 | side B |

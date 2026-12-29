@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { accountEmail, namesAccount, openWindow, prove, releaseText, runAlone } from "../src/alone.mjs";
+import { accountEmail, namesAccount, openWindow, proveDaily, releaseText, runAlone } from "../src/alone.mjs";
 import { askOwner } from "../src/dialog.mjs";
 import { MAX_TEXT_BYTES, cleanText, makeKey, prepareText } from "../src/envelope.mjs";
 import { UserError, format, home, openLaptop, openLaptopStore, print, readConfig } from "../src/laptop.mjs";
@@ -81,7 +81,7 @@ const commands = {
         const topic = cleanText(topics[0]), summary = prepareText(await readInput());
         if (store.talkRunning()) throw new UserError("A restricted Claude is already running. Stop it first with: a2a talk --stop");
         if (namesAccount(`${topic}\n${summary}`, await accountEmail({ command: claude }))) throw new UserError("The summary contains your account's address. Leave it out");
-        await prove({ command: claude });
+        await proveDaily({ store, command: claude });
         if (!(await askRelease({ text: releaseText({ topic, summary, first, peer, ...limits }), to: peer, command: windows }))) throw new UserError("Not released: Allow was not clicked");
         store.startTalk({ root: re, ...limits, alone: { topic, summary } });
         try { await openWindow({ store, command: terminal }); } catch (e) { store.stopTalk(); throw e; }

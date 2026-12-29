@@ -80,7 +80,8 @@ function returning the time.
   **`stopTalk()`** ends the release, whoever has it. With `alone: { topic, summary }` it is a talk
   for a restricted Claude: **`aloneTalk()`** returns `{ token, root, topic, summary }`, or `null`.
   **`talkOver(token)`**: `ended`, `used-up` or `null`. **`conversation(root)`**: all messages that lead
-  back to `root`, in storing order. **`holdTalk()`** and **`talkRunning()`** work like `holdWatch()`.
+  back to `root`, in storing order. **`setProven(key)`** notes a
+  proof, `null` takes it back; **`proven(key)`**: true for 24 hours for the same key. **`holdTalk()`** and **`talkRunning()`** work like `holdWatch()`.
 - **`unreadCount()`**: unread messages, without withheld ones.
 - **`history()`**: all records, by `t` or `at`, oldest first.
 - **`newSince(n)`**: `{ records, last }`: what was stored, received, sent and withheld, after position `n`, in the order it was

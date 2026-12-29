@@ -11,6 +11,7 @@ const WAIT_MS = 10000;
 const POLL_MS = 50;
 const CHECK_MS = 100;
 const KEEP_MS = 30 * 86400000;
+const PROOF_MS = 86400000;
 const RETRY_MS = 7 * 86400000;
 // Reasons that lie with this laptop, its clock or its key, and can pass.
 const PASSING = ["from-future", "undecryptable"];
@@ -283,6 +284,12 @@ function makeStore(db, file, clean, now) {
       const lock = tryLock(file("talk.lock"), CHECK_MS);
       lock?.close();
       return lock === null;
+    },
+    // The last proof that a Claude is restricted (R18). `key` stands for its version and options.
+    setProven: (key) => { q.setState.run("proof", key === null ? null : JSON.stringify({ key, at: now() })); },
+    proven(key) {
+      const proof = JSON.parse(state("proof")), age = proof === null ? NaN : now() - proof.at;
+      return proof?.key === key && age >= 0 && age < PROOF_MS;
     },
     stopTalk: () => { q.setState.run("talk", null); },
 

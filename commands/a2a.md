@@ -127,8 +127,8 @@ the owner's files or settings. It knows only the conversation and the summary yo
    in it can end up in an answer, so leave out everything the other side may not know:
    secrets, private details, client data, email addresses, paths on this laptop.
 3. Run `a2a talk --alone --re <id> "<topic>" < "<the file>"` with the longest time limit you
-   have, with `--minutes` and `--messages` as for `talk`. It first tests for about 10
-   seconds that the restricted Claude really cannot reach anything. Then a dialog shows the
+   have, with `--minutes` and `--messages` as for `talk`. Once a day it first
+   tests for about 10 seconds that the restricted Claude really cannot reach anything. Then a dialog shows the
    owner the exact summary, and their click opens a window in which it runs.
 4. Delete the file. If it was refused, tell the owner the reason and do not work around it.
 

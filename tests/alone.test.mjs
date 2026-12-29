@@ -2,10 +2,12 @@
 // stand-ins. The real Claude is tested by hand with tests/by-hand/alone.mjs.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { namesAccount, readRun } from "../src/alone.mjs";
+import { cleanText } from "../src/envelope.mjs";
+import { openStore } from "../src/store.mjs";
 import { ids, twoLaptops } from "./laptops.mjs";
 import { until } from "./fake-ntfy.mjs";
 
@@ -114,6 +116,48 @@ describe("a2a talk --alone", { concurrency: 3 }, () => {
     await has(window, "The number of messages is used up", "the end");
     assert.equal(posts(server), before + 1);
     assert.match((await one.run(["read"])).out, /\n\| an answer\n/);
+  });
+});
+
+describe("a2a talk --alone, the proof", () => {
+  test("T50: it is not repeated on the same day, but after an update and after a run that did more than write", async (t) => {
+    const { how, calls, release, window } = await away(t), proofs = () => calls().filter((c) => c.proof).length;
+    const again = async (what) => { how({ text: "NOTHING", ...what }); const run = await release("--messages", "1"); assert.equal(run.status, 0, run.err); window.signal("SIGTERM"); await until(() => window.log().includes("has ended"), "the end", 8000); };
+    await again();
+    assert.equal(proofs(), 1);
+    await again();
+    assert.equal(proofs(), 1, "the same day");
+    await again({ version: "1.0.1 (Claude Code)" });
+    assert.equal(proofs(), 2, "after an update");
+    how({ version: "1.0.1 (Claude Code)", use: true });
+    await release();
+    await until(() => window.log().includes("used a tool"), "the refused answer", 8000);
+    await again({ version: "1.0.1 (Claude Code)" });
+    assert.equal(proofs(), 3, "after a refused answer");
+    // A proof that fails is not remembered as one that passed.
+    for (let i = 4; i < 6; i++) {
+      how({ version: "1.0.2 (Claude Code)", tools: ["Read"] });
+      assert.match((await release()).err, /has tools/);
+      assert.equal(proofs(), i);
+    }
+  });
+
+  test("T50: it counts for 24 hours, and not if the clock was put back", (t) => {
+    const dir = join(process.env.TMPDIR ?? "/tmp", `a2a-proof-${process.pid}`), clock = { t: 1_000_000_000_000 };
+    const s = openStore({ dir, clean: cleanText, now: () => clock.t });
+    t.after(() => { s.close(); rmSync(dir, { recursive: true, force: true }); });
+    assert.equal(s.proven("a"), false);
+    s.setProven("a");
+    assert.deepEqual([s.proven("a"), s.proven("b")], [true, false]);
+    clock.t += 86_400_000 - 1;
+    assert.equal(s.proven("a"), true);
+    clock.t += 1;
+    assert.equal(s.proven("a"), false);
+    clock.t = 999_999_999_999;
+    assert.equal(s.proven("a"), false);
+    clock.t = 1_000_000_000_000;
+    s.setProven(null);
+    assert.equal(s.proven("a"), false);
   });
 });
 

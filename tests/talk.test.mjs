@@ -162,8 +162,10 @@ test("T44: the macOS windows show the exact text; Allow has no key, Stop stops, 
     let stops = 0;
     const c = m.buildCountdown(text, 'them', () => { stops++; });
     c.button.performClick(null);
+    const s = $.NSScreen.mainScreen.visibleFrame, p = c.panel.frame;
+    const gaps = [s.origin.x + s.size.width - p.origin.x - p.size.width, p.origin.y - s.origin.y];
     const on = { kCGSSessionOnConsoleKey: true };
-    return JSON.stringify({ release: ObjC.unwrap(view.string), buttons, other: [7, 1001, -1].map(m.releaseAnswer), countdown: ObjC.unwrap(c.view.string), stops,
+    return JSON.stringify({ release: ObjC.unwrap(view.string), buttons, other: [7, 1001, -1].map(m.releaseAnswer), countdown: ObjC.unwrap(c.view.string), stops, gaps,
       quiet: Number(c.panel.styleMask) & 128, stopKey: ObjC.unwrap(c.button.keyEquivalent),
       locked: [null, {}, { ...on, CGSSessionScreenIsLocked: true }, { ...on, CGSSessionScreenIsLocked: 1 }, { kCGSSessionOnConsoleKey: false }, on].map(m.isLocked) });
   }`;
@@ -173,6 +175,7 @@ test("T44: the macOS windows show the exact text; Allow has no key, Stop stops, 
   assert.deepEqual(out.buttons, [["Cancel", "\u001b", "cancel"], ["Allow", "", "allow"]]);
   assert.deepEqual(out.other, ["cancel", "cancel", "cancel"]);
   assert.equal(out.stops, 1);
+  assert.deepEqual(out.gaps, [16, 16], "not in the lower right corner");
   assert.equal(out.quiet, 128, "it would take the keyboard");
   assert.equal(out.stopKey, "");
   assert.deepEqual(out.locked, [true, true, true, true, true, false]);

@@ -34,7 +34,7 @@ function textBox(text, width, height) {
   return { box, view };
 }
 
-// A small window in the upper right corner. It never takes the keyboard.
+// A small window in the lower right corner, above the Dock. It never takes the keyboard.
 function buildCountdown(text, to, onStop) {
   ObjC.registerSubclass({ name: 'A2aStop', methods: { 'stop:': { types: ['void', ['id']], implementation: onStop } } });
   const target = $.A2aStop.alloc.init;
@@ -52,7 +52,7 @@ function buildCountdown(text, to, onStop) {
   button.setFrame($.NSMakeRect(288, 10, 100, 32));
   for (const part of [box, label, button]) panel.contentView.addSubview(part);
   const screen = $.NSScreen.mainScreen.visibleFrame;
-  panel.setFrameTopLeftPoint($.NSMakePoint(screen.origin.x + screen.size.width - 416, screen.origin.y + screen.size.height - 16));
+  panel.setFrameOrigin($.NSMakePoint(screen.origin.x + screen.size.width - panel.frame.size.width - 16, screen.origin.y + 16));
   return { panel, view, label, button, target };
 }
 

@@ -1,9 +1,9 @@
 # Build plan
 
-Status: 2026-12-28, for version 2 of the design (`SPEC.md`). Built so far: stages 1
-to 3, `dialog.mjs` of stage 4, the file of stage 6 (not tried in a session yet), and
-stage 7 except T14 from the internet. `SPEC.md` says what the system must do; this
-file says how we build it. If the two disagree, `SPEC.md` wins.
+Status: 2026-12-29, for version 2 of the design (`SPEC.md`). Built so far: stages 1
+to 7, except T14 from the internet and `/a2a` in a real session (stage 6).
+`SPEC.md` says what the system must do; this file says how we build it. If the two
+disagree, `SPEC.md` wins.
 
 Readers: whoever builds it, and side B for the review of the design choices.
 
@@ -114,6 +114,7 @@ src/ntfy.mjs            publish, fetch, stay connected, reconnect
 src/store.mjs           messages on the laptop, read marker, last fetched ID
 src/dialog.mjs          show the text, return the owner's click
 src/watch.mjs           the live log
+src/laptop.mjs          settings, and the one function that fetches
 src/wait.mjs            the listener of a default session
 commands/a2a.md         the short command file for Claude Code
 server/                 ntfy settings and the command list for the server's owner
@@ -127,7 +128,7 @@ Files on each laptop, in `~/.a2a`, readable only by its owner:
 
 | File | Content |
 |---|---|
-| `config.json` | Server address, own name, the other side's name, the two topics, the commands for "dialog" and "notify" |
+| `config.json` | `server`, `self` and `peer` (the two names), `selfTopic` and `peerTopic`. Optional: `dialog` and `notify`, each a list of the program and its arguments. The README has an example |
 | `token` | The ntfy token |
 | `key` | The message key |
 | `messages.db` | One SQLite file: the messages of both sides as readable text, whether each was read, the ID of the last message fetched, and which session listens |
@@ -222,6 +223,13 @@ description and not tried). The session has to start it with the longest limit
 and start it again each time it ends. `--for <minutes>` sets another time.
 
 **`a2a read <id>`.** Prints that one message again, read or not.
+
+Decided while building, for side B's review: `a2a read` and `a2a history` always
+ask the server, also while `a2a watch` runs, because the log may be waiting for its
+next try. Without the server they print what the laptop has, say so, and end with
+status 1. `a2a wait` looks every 10 seconds whether the live log still runs, and
+ends with the hint if it does not. `token` and `key` are refused if others can read
+them. The folder can be changed with `A2A_HOME`, which the tests use.
 
 **`a2a history`, `a2a delete`.** Both go through the store. After `a2a delete`
 only the message ID and its time stay, so a repeat is still skipped. The store

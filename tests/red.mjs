@@ -41,6 +41,21 @@ const cases = [
     from: `spawn(program, [...args, from],`, to: `spawn("sh", ["-c", [program, ...args, from].map((a) => \`"\${a}"\`).join(" ")],` },
   { test: "if a2a is stopped", in: "dialog", gone: "closing the dialog", file: DIALOG,
     from: `child.kill(); clean();`, to: `clean();` },
+  { in: "send", test: "T7: ", gone: "checking the size before the dialog", file: "bin/a2a", from: `const text = prepareText(`, to: `const text = cleanText(` },
+  { in: "send", test: "T23: ", gone: "asking the owner", file: "bin/a2a",
+    from: `if (!(await askOwner({ text, to: peer, answers: re, command: dialog })))`, to: `if (false)` },
+  { in: "send", test: "T28: ", gone: "keeping the text as it is", file: "bin/a2a", from: `return cleanText(text).replace(/\\n$/, "");`, to: `return cleanText(text).trim().replace(/\\n+/g, "\\n");` },
+  { in: "read", test: "T2: ", gone: "fetching before reading", file: "bin/a2a", from: `await tryFetch(fetchNew);\n      await store.takeUnread(show);`, to: `await store.takeUnread(show);` },
+  { in: "read", test: "T24: ", gone: "the label", file: "bin/a2a",
+    from: `print(records.map((r) => formatRecord(r, config)).join("") || NOTHING_UNREAD)`, to: `print(records.map((r) => r.text + "\\n").join("") || NOTHING_UNREAD)` },
+  { in: "watch", test: "T25: ", gone: "remembering what was printed", file: "src/watch.mjs", from: `    last = news.last;\n`, to: `` },
+  { in: "watch", test: "T12: ", gone: "connecting again after a failure", file: NTFY, from: `if (!(e instanceof NtfyError) || e.refused) throw e;`, to: `throw e;` },
+  { in: "watch", test: "T26: ", gone: "being silent (it answers by itself)", file: "src/watch.mjs", from: `await fetchNew(); await show();`, to: `await fetchNew(); await show(); await ntfy.publish("x");` },
+  { in: "wait", test: "T29: ", gone: "leaving withheld messages out", file: "src/wait.mjs",
+    from: `if (store.unreadCount()) {\n        const { printed, lost } = await store.takeUnread(show, { held: false,`, to: `if (true) {\n        const { printed, lost } = await store.takeUnread(show, { held: true,` },
+  { in: "wait", test: "T30: ", gone: "noticing that another session took over", file: "src/wait.mjs", from: `if (!store.isListener(listener)) return await print(LOST);`, to: `` },
+  { in: "wait", test: "T31: ", gone: "asking for the live log at the start", file: "src/wait.mjs", from: `    if (!store.watchRunning()) throw new UserError(NO_WATCH);\n    const listener`, to: `    const listener` },
+  { in: "wait", test: "T32: ", gone: "ending by itself", file: "src/wait.mjs", from: `if (Date.now() - start >= minutes * 60_000)`, to: `if (false)` },
   { ...ENVELOPE, test: "case 65: ", gone: "T11: checking that the text was not changed", from: `, decipher.final()`, to: `` },
   { ...ENVELOPE, test: "case 66: ", gone: "T11: checking that sender, ID and time were not changed", from: `, decipher.final()`, to: `` },
   { ...ENVELOPE, test: "case 72: ", gone: "T11: noticing a repeat", from: `if (seen(header.id) === true)`, to: `if (seen(header.id) === 1)` },
@@ -74,13 +89,13 @@ const linux = [
 if (process.argv[2] === "linux") cases.splice(0, cases.length, ...linux);
 
 const run = (dir, c) => new Promise((done) => execFile(process.execPath,
-  ["--test", "--test-reporter=tap", `--test-name-pattern=^${c.test}`, join("tests", c.in.startsWith("linux/") ? `${c.in}.mjs` : `${c.in}.test.mjs`)],
-  { cwd: dir, timeout: 60_000, env: { ...process.env, MODULE_UNDER_TEST: join(dir, c.file) } }, (error, out) => done({ passed: !error && /^# pass [1-9]/m.test(out), failed: /^# fail [1-9]/m.test(out), out })));
+  ["--test", "--test-reporter=tap", "--test-timeout=20000", `--test-name-pattern=(^| )${c.test}`, join("tests", c.in.startsWith("linux/") ? `${c.in}.mjs` : `${c.in}.test.mjs`)],
+  { cwd: dir, timeout: 60_000, env: { ...process.env, MODULE_UNDER_TEST: join(dir, c.file) } }, (error, out) => done({ passed: !error && /^# pass [1-9]/m.test(out), failed: /^# (fail|cancelled) [1-9]/m.test(out), out })));
 
 async function check(c) {
   const dir = mkdtempSync(join(tmpdir(), "a2a-red-"));
   try {
-    for (const d of ["src", "tests"]) cpSync(d, join(dir, d), { recursive: true });
+    for (const d of ["bin", "src", "tests"]) cpSync(d, join(dir, d), { recursive: true });
     const path = join(dir, c.file), code = readFileSync(path, "utf8");
     if (code.split(c.from).length !== 2) return "FAIL: the protection is not in the code exactly once";
     writeFileSync(path, code.replace(c.from, () => c.to));
@@ -88,14 +103,14 @@ async function check(c) {
     if (!red.failed) return "FAIL: the test does not notice";
     writeFileSync(path, code);
     if (!(await run(dir, c)).passed) return "FAIL: does not pass with the protection in place";
-    const why = red.out.match(/^\s*error: (?:\|-\n\s*)?(.*)$/m)?.[1];
+    const why = red.out.match(/^\s*error: (?:\|-\n\s*)?(.*)$/m)?.[1] ?? "it ran into the time limit";
     return `red, then green (${why})`;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 let bad = 0;
 const queue = [...cases];
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: 6 }, async () => {
   for (let c; (c = queue.shift());) {
     const result = await check(c);
     if (result.startsWith("FAIL")) bad++;

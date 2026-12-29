@@ -20,7 +20,7 @@ const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 // end with status 0. Anything else counts as a dialog that did not work.
 export function askOwner({ text, to, answers = "", command = DIALOG }) {
   return new Promise((done, failed) => {
-    const broken = (why) => failed(new Error(`Nothing was sent. The dialog did not work: ${why}`));
+    const broken = (why) => failed(Object.assign(new Error(`Nothing was sent. The dialog did not work: ${why}`), { dialog: true }));
     if (!command?.length) return broken("no dialog command is set for this system");
     const [program, ...args] = command;
     const child = spawn(program, [...args, to, answers], { stdio: ["pipe", "pipe", "ignore"] });

@@ -4,14 +4,16 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createCipheriv, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sealEnvelope } from "../../src/envelope.mjs";
 import { createNtfy } from "../../src/ntfy.mjs";
 import { receiver, until } from "../fake-ntfy.mjs";
+import { ids, twoLaptops } from "../laptops.mjs";
 
 const HERE = fileURLToPath(new URL("../../server/", import.meta.url));
 // Inside the repository, because Docker on a Mac may see only the home folder.
@@ -78,13 +80,7 @@ function redThenGreen(name, weak, check) {
   });
 }
 
-// Until src/envelope.mjs is there: the same cipher and shape, made here.
-function encrypted(text) {
-  const nonce = randomBytes(12), header = Buffer.from("{}");
-  const cipher = createCipheriv("aes-256-gcm", randomBytes(32), nonce).setAAD(header);
-  const c = Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()]);
-  return JSON.stringify({ v: 1, h: header.toString("base64"), n: nonce.toString("base64"), c: c.toString("base64") });
-}
+const encrypted = (text) => sealEnvelope({ key: randomBytes(32), from: "one", to: "two", now: Date.now(), text }).wire;
 
 const auth = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 const reading = async (s, topic, token) => (await fetch(`${s.url}/${topic}/json?poll=1`, { headers: auth(token) })).status;
@@ -174,6 +170,18 @@ describe("the relay", { concurrency: 3 }, () => {
     await t.test("red: without overwriting, its bytes stay in the files", async (t) =>
       assert.rejects(check(await start(t, { env, change: { "server.yml": ["?_secure_delete=on", ""] } })), red("its bytes are still in the files")));
     await t.test("green: with 6 seconds it is gone", async (t) => check(await start(t, { env })));
+  });
+
+  test("the real a2a command over the real ntfy: 16 KB there, a reply back, nothing readable stored", async (t) => {
+    const s = await start(t), text = `known text ${"x".repeat(16 * 1024 - 11)}`;
+    const { one, two } = await twoLaptops(t, { url: s.url, tokens: { one: s.one, two: s.two } });
+    assert.equal((await one.run(["send"], text)).status, 0);
+    const read = await two.run(["read"]), [id] = ids(read.out);
+    assert.ok(read.out.includes(`\n| ${text}\n`), read.err);
+    assert.equal((await two.run(["send", "--re", id], "thank you")).status, 0);
+    assert.match((await one.run(["read"])).out, new RegExp(`answering ${id}`));
+    assert.equal(await s.has("known text"), false);
+    assert.equal((await two.run(["read"])).out, "[a2a] No unread messages.\n");
   });
 
   test("the web app and the metrics are off", async (t) => {

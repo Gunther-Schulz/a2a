@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// The a2a command. What each part does is in SPEC.md, how in BUILD.md section 5.
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { askOwner } from "../src/dialog.mjs";
+import { MAX_TEXT_BYTES, cleanText, makeKey, prepareText, sealEnvelope } from "../src/envelope.mjs";
+import { UserError, home, openLaptop, openLaptopStore, print } from "../src/laptop.mjs";
+import { NtfyError } from "../src/ntfy.mjs";
+import { NOTHING_UNREAD, formatRecord } from "../src/store.mjs";
+import { wait, waitOff } from "../src/wait.mjs";
+import { watch } from "../src/watch.mjs";
+
+const USAGE = `Usage:
+  a2a send [--re <id>] ["text"]   send a message; without a text it is read from standard input
+  a2a read [<id>]                 print unread messages, or one message again
+  a2a watch                       the live log, in a terminal tab of its own
+  a2a wait [--for <minutes>]      wait for the next message, for a default session
+  a2a wait --off                  no session is the default any more
+  a2a history                     print all messages on this laptop
+  a2a delete <id> | --all         delete messages from this laptop
+  a2a keygen                      make the message key, once and on one laptop only
+`;
+const REASONS = {
+  "empty": "The message is empty",
+  "too-large": `The message is larger than ${MAX_TEXT_BYTES / 1024} KB (${MAX_TEXT_BYTES} bytes)`,
+  "bad-key": "The message key in ~/.a2a/key is not valid",
+  "busy": "Another a2a command is using the messages. Try again",
+  "damaged": "The file messages.db in ~/.a2a is damaged",
+};
+const usage = (why) => Object.assign(new UserError(`${why}\n\n${USAGE.trimEnd()}`), { status: 2 });
+
+const commands = {
+  async send({ re }, texts) {
+    if (texts.length > 1) throw usage("Put the text in quotation marks, or hand it over on standard input");
+    if (re !== undefined && !/^[0-9a-f]{32}$/.test(re)) throw new UserError("--re needs the ID of a message, as a2a read shows it");
+    const text = prepareText(texts.length ? texts[0] : await readInput());
+    // Opened before the dialog, so that nobody clicks for a message that cannot leave.
+    const { config: { self, peer, dialog }, key, ntfy, store } = openLaptop();
+    try {
+      if (!(await askOwner({ text, to: peer, answers: re, command: dialog }))) throw new UserError("Not sent: Send was not clicked");
+      const { wire, header } = sealEnvelope({ key, from: self, to: peer, now: Date.now(), re: re ?? null, text });
+      await ntfy.publish(wire);
+      await print(`[a2a] Sent to ${peer}, id ${header.id}.\n`);
+      try { store.addSent({ id: header.id, from: self, to: peer, t: header.t, re: header.re, text }); }
+      catch { throw new UserError("The message was sent, but could not be stored on this laptop. Do not send it again"); }
+    } finally { store.close(); }
+  },
+
+  async read(_, [id, ...more]) {
+    if (more.length) throw usage("a2a read takes one ID at most");
+    const { config, store, fetchNew } = openLaptop();
+    const show = (records) => print(records.map((r) => formatRecord(r, config)).join("") || NOTHING_UNREAD);
+    try {
+      if (id !== undefined) {
+        if (await store.readOne(id, show)) return;
+        await tryFetch(fetchNew);
+        if (!(await store.readOne(id, show))) throw new UserError("There is no message with this ID on this laptop");
+        return;
+      }
+      await tryFetch(fetchNew);
+      await store.takeUnread(show);
+    } finally { store.close(); }
+  },
+
+  async history(_, more) {
+    if (more.length) throw usage("a2a history takes nothing more");
+    const { config, store, fetchNew } = openLaptop();
+    try {
+      await tryFetch(fetchNew);
+      await print(store.history().map((r) => formatRecord(r, config)).join("") || "[a2a] No messages.\n");
+    } finally { store.close(); }
+  },
+
+  async delete({ all }, ids) {
+    if (all ? ids.length : ids.length !== 1) throw usage("a2a delete takes one ID, or --all");
+    const store = openLaptopStore();
+    try {
+      if (!all && !store.delete(ids[0])) throw new UserError("There is no message with this ID on this laptop");
+      await print(all ? `[a2a] Deleted: ${store.deleteAll()}.\n` : "[a2a] Deleted.\n");
+    } finally { store.close(); }
+  },
+
+  async watch(_, more) {
+    if (more.length) throw usage("a2a watch takes nothing more");
+    await watch();
+  },
+
+  async wait({ off, for: minutes = "110" }, more) {
+    if (more.length) throw usage("a2a wait takes only --for or --off");
+    if (off) return waitOff();
+    if (!(Number(minutes) > 0 && Number(minutes) <= 1440)) throw usage("--for needs a number of minutes, 1440 at most");
+    await wait(Number(minutes));
+  },
+
+  // Does not show the key: this may run in an agent's session.
+  async keygen(_, more) {
+    if (more.length) throw usage("a2a keygen takes nothing more");
+    const file = join(home(), "key");
+    mkdirSync(home(), { recursive: true, mode: 0o700 });
+    try { writeFileSync(file, makeKey(randomBytes), { flag: "wx", mode: 0o600 }); }
+    catch (e) { throw e.code === "EEXIST" ? new UserError(`${file} exists already. A new key would make every message with the old one unreadable, so delete it by hand if you mean it`) : e; }
+    await print(`[a2a] The message key is in ${file}. Share it with the other side through the password manager, never in a message.\n`);
+  },
+};
+const OPTIONS = { send: { re: { type: "string" } }, delete: { all: { type: "boolean" } }, wait: { off: { type: "boolean" }, for: { type: "string" } } };
+
+// What is on the laptop is printed even without the server, but never silently.
+async function tryFetch(fetchNew) {
+  try { await fetchNew(); }
+  catch (e) {
+    if (!(e instanceof NtfyError)) throw e;
+    console.error(`[a2a] Could not look for new messages: ${e.message}. This is what the laptop already has.`);
+    process.exitCode = 1;
+  }
+}
+
+async function readInput() {
+  if (process.stdin.isTTY) console.error("[a2a] Type the message. End it with Enter, then Ctrl-D.");
+  const parts = [];
+  for await (const part of process.stdin) parts.push(part);
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(parts)); }
+  catch { throw new UserError("The text is not valid UTF-8"); }
+  return cleanText(text).replace(/\n$/, "");
+}
+
+process.stdout.on("error", () => {});
+const [name, ...rest] = process.argv.slice(2);
+try {
+  if (name === undefined || ["help", "--help", "-h"].includes(name)) await print(USAGE);
+  else if (!Object.hasOwn(commands, name)) throw usage(`There is no a2a ${name}`);
+  else {
+    let parsed;
+    try { parsed = parseArgs({ args: rest, options: OPTIONS[name] ?? {}, allowPositionals: true }); }
+    catch (e) { throw usage(e.message); }
+    await commands[name](parsed.values, parsed.positionals);
+  }
+} catch (e) {
+  const known = REASONS[e.code] ?? (e instanceof UserError || e instanceof NtfyError || e.dialog ? e.message : null);
+  console.error(known ? `[a2a] ${known}` : e);
+  process.exitCode = e.status ?? 1;
+}

@@ -7,7 +7,8 @@ messages.
 
 The name is only a name: a2a does not use the A2A protocol.
 
-**Status:** design only. Nothing is built yet.
+**Status:** built and tested on one laptop with a stand-in for the server. Not yet
+reviewed by both sides, not yet run between two laptops, and the server is not set up.
 
 - [`SPEC.md`](SPEC.md): what the system must do, and the acceptance tests.
 - [`BUILD.md`](BUILD.md): how we plan to build it.
@@ -131,6 +132,37 @@ message. The dialog before sending is the moment to check that.
 - A stolen laptop exposes its token, the message key and the local history.
 
 The full list is in [`SPEC.md`](SPEC.md), section 5.
+
+## Set up a laptop
+
+You need Node.js 24 or later. On Linux the dialog needs `gjs`, which comes with
+GNOME, and notifications need `notify-send`. The server is set up first, by its
+owner: [`server/SETUP.md`](server/SETUP.md).
+
+1. Get this repository and put `bin/a2a` on your path, for example with
+   `ln -s "$PWD/bin/a2a" ~/.local/bin/a2a`.
+2. Write `~/.a2a/config.json`. Names have letters, digits, `_` and `-`. Your
+   `selfTopic` is the other side's `peerTopic`, and the other way round.
+
+   ```json
+   {
+     "server": "https://ntfy.example.com",
+     "self": "my-name",
+     "peer": "their-name",
+     "selfTopic": "the-topic-i-write-to",
+     "peerTopic": "the-topic-i-read"
+   }
+   ```
+
+3. Put your ntfy token into `~/.a2a/token`.
+4. One of you runs `a2a keygen`. The other puts the same key into `~/.a2a/key`. It
+   goes through the password manager, never through a message.
+5. Run `chmod 600 ~/.a2a/token ~/.a2a/key`.
+6. For Claude Code: copy `commands/a2a.md` into the `commands` folder of your Claude
+   Code settings, usually `~/.claude/commands/`.
+7. Start `a2a watch` in a terminal tab.
+
+`a2a help` lists all commands. `scripts/check.sh` runs the tests.
 
 ## Planned for later
 

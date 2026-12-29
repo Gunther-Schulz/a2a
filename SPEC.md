@@ -113,7 +113,8 @@ dropped are listed in section 10.
 - `a2a delete <id>` and `a2a delete --all` remove messages from that laptop.
   Only the message ID and its time stay, so that a repeat is still recognised (R8).
 - On the server every message is removed after 7 days. On the laptops, history is
-  removed after 30 days.
+  removed after 30 days. A message that was not read yet stays longer, until
+  `a2a read` has shown it.
 - Limit: a single message cannot be reliably wiped from the server before its 7
   days are over. Copies in an agent's own session history and in server backups
   are not covered either.
@@ -195,7 +196,8 @@ dropped are listed in section 10.
 - `a2a read` and `a2a watch` write into a terminal. So control characters are
   removed from a message's text when it arrives, before it is stored or printed:
   everything that could clear the screen, move the cursor, change colours or
-  reverse the direction of text. Line breaks and tabs stay.
+  reverse the direction of text. Line breaks and tabs stay. A lone carriage return
+  and the Unicode line and paragraph separators become line breaks.
 - The same is done to a text before it is shown in the dialog and sent, so what
   the owner sees is what leaves.
 - Every line of a message is printed with a fixed mark in front of it. A message

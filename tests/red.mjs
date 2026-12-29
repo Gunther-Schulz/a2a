@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const NTFY = "src/ntfy.mjs", DIALOG = "src/dialog.mjs", MACOS = "src/dialog-macos.js", LINUX = "src/dialog-linux.js";
+const ENVELOPE = { in: "acceptance/envelope", file: "src/envelope.mjs" }, STORE = { in: "acceptance/store", file: "src/store.mjs" };
 const mac = process.platform === "darwin";
 const cases = [
   { test: "T2: the next fetch", in: "t02-offline", gone: "asking for what came after the last message", file: NTFY,
@@ -40,6 +41,16 @@ const cases = [
     from: `spawn(program, [...args, from],`, to: `spawn("sh", ["-c", [program, ...args, from].map((a) => \`"\${a}"\`).join(" ")],` },
   { test: "if a2a is stopped", in: "dialog", gone: "closing the dialog", file: DIALOG,
     from: `child.kill(); clean();`, to: `clean();` },
+  { ...ENVELOPE, test: "case 65: ", gone: "T11: checking that the text was not changed", from: `, decipher.final()`, to: `` },
+  { ...ENVELOPE, test: "case 66: ", gone: "T11: checking that sender, ID and time were not changed", from: `, decipher.final()`, to: `` },
+  { ...ENVELOPE, test: "case 72: ", gone: "T11: noticing a repeat", from: `if (seen(header.id) === true)`, to: `if (seen(header.id) === 1)` },
+  { ...ENVELOPE, test: "case 39: ", gone: "T27: cleaning a text that arrives", from: `text: cleanText(text) } };`, to: `text } };` },
+  { ...STORE, test: "C89 ", gone: "T27: the mark in front of every line", from: "`| ${line}\\n`", to: "`${line}\\n`" },
+  { ...STORE, test: "C13 ", gone: "T11: keeping the ID of a deleted message", from: `SET kind = NULL,`, to: `SET kind = NULL, id = NULL,` },
+  { ...STORE, test: "C60 ", gone: "T9: overwriting what is deleted", from: `PRAGMA secure_delete = ON;`, to: `PRAGMA secure_delete = OFF;` },
+  { ...STORE, test: "C30 ", gone: "T24: marking a message as read", from: `for (const row of rows) q.mark.run(row.pos);`, to: `` },
+  { ...STORE, test: "C43 ", gone: "T30: asking whether another session took over", from: `listener === null || isListener(listener) ?`, to: `true ?` },
+  { ...STORE, test: "C68 ", gone: "keeping an unread message past 30 days", from: ` AND done IS NOT 0`, to: `` },
   ...(mac ? [
     { test: "T28: the macOS dialog", in: "dialog", gone: "showing the text as it is", file: MACOS,
       from: `view.string = text;`, to: `view.string = ObjC.unwrap(text).trim().replace(/\\t/g, " ");` },
@@ -64,7 +75,7 @@ if (process.argv[2] === "linux") cases.splice(0, cases.length, ...linux);
 
 const run = (dir, c) => new Promise((done) => execFile(process.execPath,
   ["--test", "--test-reporter=tap", `--test-name-pattern=^${c.test}`, join("tests", c.in.startsWith("linux/") ? `${c.in}.mjs` : `${c.in}.test.mjs`)],
-  { cwd: dir, timeout: 60_000 }, (error, out) => done({ passed: !error && /^# pass [1-9]/m.test(out), failed: /^# fail [1-9]/m.test(out), out })));
+  { cwd: dir, timeout: 60_000, env: { ...process.env, MODULE_UNDER_TEST: join(dir, c.file) } }, (error, out) => done({ passed: !error && /^# pass [1-9]/m.test(out), failed: /^# fail [1-9]/m.test(out), out })));
 
 async function check(c) {
   const dir = mkdtempSync(join(tmpdir(), "a2a-red-"));

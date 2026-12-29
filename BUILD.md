@@ -1,7 +1,7 @@
 # Build plan
 
-Status: 2026-12-28, for version 2 of the design (`SPEC.md`). Built so far: stage 2,
-`dialog.mjs` of stage 4, the file of stage 6 (not tried in a session yet), and
+Status: 2026-12-28, for version 2 of the design (`SPEC.md`). Built so far: stages 1
+to 3, `dialog.mjs` of stage 4, the file of stage 6 (not tried in a session yet), and
 stage 7 except T14 from the internet. `SPEC.md` says what the system must do; this
 file says how we build it. If the two disagree, `SPEC.md` wins.
 
@@ -67,8 +67,10 @@ was pressed). **The default session can work as planned:**
   was told "was stopped after reaching its background time limit", with the advice
   not to restart a command that already had the longest limit. So it is right that
   `a2a wait` ends by itself before. The interactive sessions did not stop a
-  command with a limit of 30 or 60 seconds within 74 and 95 seconds. Whether they
-  have a longer limit is still being tried.
+  command with a limit of 30 or 60 seconds within 74 and 95 seconds. Two more,
+  one with a limit of 60 seconds and one without, had not stopped theirs after 15
+  minutes, when the trial was cut off. Whether they have a longer limit is open; it
+  does not matter as long as `a2a wait` ends by itself.
 
 Also seen:
 
@@ -101,9 +103,8 @@ Also seen:
 
 ## 3. The pieces
 
-Everything is plain Node.js with no added packages. It needs version 22.13 or
-later: from there on `node:sqlite` works without a start option (Node.js
-documentation, history of the SQLite page). The store was tried on 24.16.
+Everything is plain Node.js with no added packages. It needs version 24 or later,
+because the store uses the built-in `node:sqlite`. Tried on 24.16.
 Encryption, https and the test runner are built in.
 
 ```
@@ -134,7 +135,6 @@ Files on each laptop, in `~/.a2a`, readable only by its owner:
 
 Only `src/store.mjs` opens `messages.db` and the lock files. Every other part
 goes through the store's calls, which are described in `docs/design/store.md`.
-That file arrives in this repository together with the store.
 
 ## 4. A message on the wire
 
@@ -168,7 +168,8 @@ that cleaned text is stored. `envelope.mjs` offers this as one function, which
 `a2a send` also uses before the dialog. Removed are: the C0 controls except line
 feed and tab, DEL, the C1 controls, and the Unicode characters that change text
 direction or are invisible formatting (U+200B to U+200F, U+202A to U+202E,
-U+2060 to U+2069, U+FEFF). A carriage return is removed too.
+U+2060 to U+2069, U+FEFF, U+061C). CR LF, a lone carriage return, U+2028 and
+U+2029 become a line feed. The details are in `docs/design/envelope.md`.
 
 A message that fails check 1, 2, 3 or 5 is withheld: it is noted in the store
 with the reason and without its text, and the owner is told by

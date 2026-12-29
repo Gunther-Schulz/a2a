@@ -28,7 +28,7 @@ Both laptops are built the same.
 | **`a2a watch`** | A live log in a terminal tab. It prints every message as it arrives or leaves and can show a notification. It hands nothing to an agent |
 | **Agent sessions** | Any agent that can run a command. For Claude Code a short command, `/a2a`, tells the session how to use `read` and `send` |
 | **`/a2a here`** | Makes one session the default: messages reach it by themselves until `/a2a off`. Underneath, the session runs `a2a wait`, which listens on the laptop and wakes the session when a message arrives |
-| **`/a2a talk`** | Lets answers in one conversation leave without a click each, for a limited time. macOS only so far |
+| **`/a2a talk`**, **`/a2a alone`** | Let answers in one conversation leave without a click each, for a limited time: from your session, or from a restricted Claude while you are away. macOS only so far |
 | **Also** | `a2a history`, `a2a delete`, `a2a keygen` |
 
 Every chart below reads the same way: one laptop on each side, the relay in the
@@ -114,15 +114,19 @@ for 20 seconds in a small window in the corner; "Stop" there, or `/a2a stop`, en
 once. If the screen is locked, or a text is long or looks like it contains an address, a
 path or a key, you are asked as usual.
 
-The session can reach your files, so a mistake could send something private before you
+While you are away, `/a2a alone` and a topic let a separate Claude answer instead, also
+with a locked screen. It has no tools and knows only the conversation and a short summary,
+which you see before you click. It runs in a window of its own; closing that ends it.
+
+In `/a2a talk` the session can reach your files, so a mistake could send something private before you
 notice. Do not use it in a session with client data. The rules are in
-[`SPEC.md`](SPEC.md), R17.
+[`SPEC.md`](SPEC.md), R17 and R18.
 
 ## What always applies
 
 - **Nothing answers by itself.** No part of a2a starts an agent or sends a message
   without a command from the owner's side. In a talk that the owner released, their
-  session answers until it ends.
+  session or a restricted Claude answers until it ends.
 - **Encryption:** the text is encrypted on the sending laptop and decrypted on the
   receiving one. The server stores only scrambled text.
 - **Label:** every message is shown as coming from the other side. It is never an
@@ -182,8 +186,6 @@ owner: [`server/SETUP.md`](server/SETUP.md).
 ## Planned for later
 
 - A typed text that goes out without the dialog.
-- An agent that answers while its owner is away. That was the earlier design; it
-  is in this repository's history.
 - `a2a status` for a status line, and starting `a2a watch` at login.
 
 ## License

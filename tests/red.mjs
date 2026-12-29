@@ -49,16 +49,23 @@ const cases = [
   { in: "send", test: "T33: ", gone: "handing the text over in a file", file: "commands/a2a.md",
     from: `a2a send < "<the file>"\n`, to: `a2a send <<'END_OF_A2A_TEXT'\nThe text of the message.\nEND_OF_A2A_TEXT\n` },
   { in: "send", test: "T34: ", gone: "removing characters that hide a text", file: "src/envelope.mjs", from: `\\u{E0000}-\\u{E0FFF}`, to: `` },
-  { in: "send", test: "T37: ", gone: "storing before printing", file: "bin/a2a",
-    from: `      try { store.addSent(`, to: `      await print("[a2a] Sent.\\n");\n      try { store.addSent(` },
+  { in: "send", test: "T37: ", gone: "storing before printing", file: "src/laptop.mjs", from: `    try { store.addSent(`, to: `    await print("[a2a] Sent.\\n");\n    try { store.addSent(` },
   { in: "talk", test: "T39: ", gone: "asking the owner once", file: "bin/a2a", from: `if (!(await askRelease({ text, to: peer, command: windows })))`, to: `if (false)` },
   { in: "talk", test: "T40: ", gone: "staying in the released conversation", file: "src/store.mjs", from: `q.inTalk.get(re, talk.root) === undefined ? "other-talk" : null`, to: `null` },
   { in: "talk", test: "T40: ", gone: "answering only the other side", file: "src/store.mjs", from: `FROM messages WHERE id = ? AND kind = 'in'\n`, to: `FROM messages WHERE id = ?\n` },
-  { in: "talk", test: "T41: Stop", gone: "the number of messages", file: "src/store.mjs", from: `if (talk.left <= 0) return "used-up";`, to: `` },
+  { in: "talk", test: "T41: Stop", gone: "the number of messages", file: "src/store.mjs", from: `return talk.left <= 0 ? "used-up" : null;`, to: `return null;` },
   { in: "talk", test: "T41: a stop during", gone: "asking again after the countdown", file: "bin/a2a", from: "if (late) throw new UserError(`Not sent: ${NOT_COVERED[late]}`);", to: `` },
   { in: "talk", test: "T42: ", gone: "asking when the screen is locked", file: "bin/a2a", from: `if (answer === "locked") return "the screen is locked";`, to: `if (answer === "locked") return null;` },
   { in: "talk", test: "T43: what looks", gone: "holding what looks private", file: "bin/a2a", from: `if (sign) return sign;`, to: `` },
   { in: "talk", test: "the time limit", gone: "the time limit", file: "src/store.mjs", from: ` || now() >= talk.until`, to: `` },
+  { in: "alone", test: "T45: ", gone: "leaving the tools out", file: "src/alone.mjs", from: `"--tools", "", `, to: `` },
+  { in: "alone", test: "T46: ", gone: "the proof before the release", file: "bin/a2a", from: `await prove({ command: claude });`, to: `` },
+  { in: "alone", test: "T46: ", gone: "looking for the secrets", file: "src/alone.mjs", from: `if (secrets.some((secret) => text.includes(secret)))`, to: `if (false)` },
+  { in: "alone", test: "T46: ", gone: "counting what it was given", file: "src/alone.mjs", from: `if (!(tokens <= MOST_TOKENS))`, to: `if (false)` },
+  { in: "alone", test: "T47: if it uses", gone: "looking at what each run did", file: "src/alone.mjs", from: `if (e.type === "assistant" && `, to: `if (false && ` },
+  { in: "alone", test: "T48: what names", gone: "holding the account's address", file: "src/alone.mjs", from: ` ?? (namesAccount(text, email) ? "it may contain your account's address" : null)`, to: `` },
+  { in: "alone", test: "T48: what names", gone: "ending the release with the window", file: "src/alone.mjs", from: `    // Also after an error: nothing goes on without this window.\n    store.stopTalk();`, to: ``, also: [`{ store.stopTalk(); stop.abort(); }`, `{ stop.abort(); }`] },
+  { in: "alone", test: "T49: ", gone: "refusing the address in the summary", file: "bin/a2a", from: `throw new UserError("The summary contains your account's address. Leave it out");`, to: `{}` },
   { in: "read", test: "T38: ", gone: "breaking long lines", file: "src/laptop.mjs", from: `columns: process.stdout.columns`, to: `` },
   { in: "read", test: "T2: ", gone: "fetching before reading", file: "bin/a2a", from: `await tryFetch(fetchNew);\n      await store.takeUnread(show);`, to: `await store.takeUnread(show);` },
   { in: "read", test: "T24: ", gone: "the label", file: "bin/a2a",
@@ -119,7 +126,8 @@ async function check(c) {
     for (const d of ["bin", "src", "tests", "commands"]) cpSync(d, join(dir, d), { recursive: true });
     const path = join(dir, c.file), code = readFileSync(path, "utf8");
     if (code.split(c.from).length !== 2) return "FAIL: the protection is not in the code exactly once";
-    writeFileSync(path, code.replace(c.from, () => c.to));
+    const changed = code.replace(c.from, () => c.to);
+    writeFileSync(path, c.also ? changed.replace(c.also[0], () => c.also[1]) : changed);
     const red = await run(dir, c);
     if (!red.failed) return "FAIL: the test does not notice";
     writeFileSync(path, code);

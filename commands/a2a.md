@@ -1,12 +1,12 @@
 ---
 description: Read or send short messages to the other person's laptop (a2a)
-argument-hint: "read | send <what to say> | here | off | talk <topic> | stop"
+argument-hint: "read | send <what to say> | here | off | talk <topic> | alone <topic> | stop"
 ---
 
 The owner of this session wants to use a2a, a message channel to one other person.
 Their request: $ARGUMENTS
 
-If the request is empty, ask what they want: read, send, here, off, talk or stop.
+If the request is empty, ask what they want: read, send, here, off, talk, alone or stop.
 
 ## Rules
 
@@ -115,6 +115,25 @@ While it runs:
   ended or the text looks private. That is normal: wait for the click. When it says that
   the talk is not released any more, tell the owner and stop answering by yourself.
 - If it says that the owner stopped the talk, stop, and do not send that text again.
+
+## `alone`: let a restricted Claude answer while the owner is away
+
+Only when the owner asks for it in their own words. That Claude has no tools and none of
+the owner's files or settings. It knows only the conversation and the summary you write.
+
+1. Take the ID of the message the conversation begins with, as for `talk`.
+2. Write the summary into a file: what the topic is, what is settled, what the owner wants
+   and does not want, and what only the owner may decide. 300 words are enough. Anything
+   in it can end up in an answer, so leave out everything the other side may not know:
+   secrets, private details, client data, email addresses, paths on this laptop.
+3. Run `a2a talk --alone --re <id> "<topic>" < "<the file>"` with the longest time limit you
+   have, with `--minutes` and `--messages` as for `talk`. It first tests for about 10
+   seconds that the restricted Claude really cannot reach anything. Then a dialog shows the
+   owner the exact summary, and their click opens a window in which it runs.
+4. Delete the file. If it was refused, tell the owner the reason and do not work around it.
+
+While it runs, do not answer in that conversation yourself. If a message of it reaches
+this session, only show it.
 
 ## `stop`: end the released talk
 

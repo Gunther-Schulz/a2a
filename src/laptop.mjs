@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { cleanText, openEnvelope, parseKey } from "./envelope.mjs";
+import { cleanText, openEnvelope, parseKey, sealEnvelope } from "./envelope.mjs";
 import { createNtfy } from "./ntfy.mjs";
 import { formatRecord, openStore } from "./store.mjs";
 
@@ -22,7 +22,7 @@ export function readConfig() {
   for (const name of ["self", "peer"])
     if (!/^[A-Za-z0-9_-]{1,32}$/.test(config[name])) throw new UserError(`"${name}" in ${file} may have only letters, digits, _ and -, 32 at most`);
   if (config.self === config.peer || config.selfTopic === config.peerTopic) throw new UserError(`Both sides have the same name or topic in ${file}`);
-  for (const name of ["dialog", "notify", "talk"])
+  for (const name of ["dialog", "notify", "talk", "claude", "terminal"])
     if (config[name] !== undefined && !(Array.isArray(config[name]) && config[name].length && config[name].every((x) => typeof x === "string")))
       throw new UserError(`"${name}" in ${file} must be a list: the program, then its arguments`);
   return config;
@@ -49,7 +49,16 @@ export function openLaptop() {
     const deliveries = await ntfy.fetchSince(store.cursor());
     return store.ingest(deliveries, (delivery, seen) => openEnvelope(delivery, { key, self, peer, peerTopic, now: Date.now(), seen }));
   }
-  return { config, key, ntfy, store, fetchNew };
+  // Sends a text that may leave, and returns its ID. Whoever calls this has asked the
+  // owner, or has used up one message of a released talk.
+  async function deliver({ text, re = null }) {
+    const { wire, header } = sealEnvelope({ key, from: self, to: peer, now: Date.now(), re, text });
+    await ntfy.publish(wire);
+    try { store.addSent({ id: header.id, from: self, to: peer, t: header.t, re: header.re, text }); }
+    catch { throw new UserError("The message was sent, but could not be stored on this laptop. Do not send it again"); }
+    return header.id;
+  }
+  return { config, ntfy, store, fetchNew, deliver };
 }
 
 // The records as they are printed, broken to the width if this is a terminal.

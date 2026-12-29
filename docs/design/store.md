@@ -13,7 +13,7 @@ passed in. Errors are thrown as `A2aError` with a `code` (its own class, same sh
 | File | Content |
 |---|---|
 | `messages.db` | everything |
-| `readers.lock`, `watch.lock` | SQLite files without content, used only as locks |
+| `readers.lock`, `watch.lock`, `talk.lock` | SQLite files without content, used only as locks |
 
 Folder 0700, files 0600, also if they existed with other rights. `messages.db` is used with
 `journal_mode=DELETE`, `secure_delete=ON`, `synchronous=FULL` and a waiting time of 10 s.
@@ -77,7 +77,10 @@ function returning the time.
   `root` and returns a new random token; an earlier release ends. **`checkTalk(token, re)`**: why an
   answer to `re` is not covered: `ended`, `used-up`, `other-talk`, or `null` if it is.
   **`useTalk(token, re)`**: the same, and counts one message if it is covered, in one transaction.
-  **`stopTalk()`** ends the release, whoever has it.
+  **`stopTalk()`** ends the release, whoever has it. With `alone: { topic, summary }` it is a talk
+  for a restricted Claude: **`aloneTalk()`** returns `{ token, root, topic, summary }`, or `null`.
+  **`talkOver(token)`**: `ended`, `used-up` or `null`. **`conversation(root)`**: all messages that lead
+  back to `root`, in storing order. **`holdTalk()`** and **`talkRunning()`** work like `holdWatch()`.
 - **`unreadCount()`**: unread messages, without withheld ones.
 - **`history()`**: all records, by `t` or `at`, oldest first.
 - **`newSince(n)`**: `{ records, last }`: what was stored, received, sent and withheld, after position `n`, in the order it was

@@ -14,7 +14,7 @@ const KEEP_MS = 30 * 86400000;
 const RETRY_MS = 7 * 86400000;
 // Reasons that lie with this laptop, its clock or its key, and can pass.
 const PASSING = ["from-future", "undecryptable"];
-const LOCKS = ["readers.lock", "watch.lock"];
+const LOCKS = ["readers.lock", "watch.lock", "talk.lock"];
 const SQLITE_CODES = { 5: "busy", 11: "damaged", 26: "damaged" };
 
 const SCHEMA = `
@@ -64,6 +64,8 @@ const SQL = {
   // Whether an answer to message 1 belongs to the conversation that began with message 2.
   inTalk: `WITH RECURSIVE up(id, re) AS (SELECT id, re FROM messages WHERE id = ? AND kind = 'in'
     UNION SELECT m.id, m.re FROM messages m JOIN up ON m.id = up.re) SELECT 1 FROM up WHERE id = ?`,
+  conversation: `WITH RECURSIVE down(id) AS (SELECT ? UNION SELECT m.id FROM messages m JOIN down ON m.re = down.id)
+    SELECT * FROM messages WHERE id IN (SELECT id FROM down) AND kind IN ('in', 'out') ORDER BY pos`,
   tellAll: "UPDATE messages SET done = 1, text = NULL WHERE kind = 'held'",
 };
 
@@ -121,12 +123,14 @@ function makeStore(db, file, clean, now) {
   }
 
   // Why this release does not cover an answer to message `re`, or null.
-  function talkProblem(talk, token, re) {
+  function talkOver(talk, token) {
     if (talk === null || token !== talk.token) return "ended";
     // A clock that was put back does not make it longer.
     if (now() < talk.from || now() >= talk.until) return "ended";
-    if (talk.left <= 0) return "used-up";
-    return q.inTalk.get(re, talk.root) === undefined ? "other-talk" : null;
+    return talk.left <= 0 ? "used-up" : null;
+  }
+  function talkProblem(talk, token, re) {
+    return talkOver(talk, token) ?? (q.inTalk.get(re, talk.root) === undefined ? "other-talk" : null);
   }
   const talk = () => JSON.parse(state("talk"));
 
@@ -249,9 +253,10 @@ function makeStore(db, file, clean, now) {
     stopListening: () => { q.setState.run("listener", null); },
 
     // The released talk (SPEC.md R17). There is one at most; a new one replaces it.
-    startTalk({ root, minutes, messages }) {
+    // `alone` is the topic and the summary for a restricted Claude (R18).
+    startTalk({ root, minutes, messages, alone = null }) {
       const token = crypto.randomBytes(16).toString("hex"), from = now();
-      q.setState.run("talk", JSON.stringify({ token, root, from, until: from + minutes * 60000, left: messages }));
+      q.setState.run("talk", JSON.stringify({ token, root, from, until: from + minutes * 60000, left: messages, alone }));
       return token;
     },
     checkTalk: (token, re) => talkProblem(talk(), token, re),
@@ -262,6 +267,22 @@ function makeStore(db, file, clean, now) {
         if (problem === null) q.setState.run("talk", JSON.stringify({ ...current, left: current.left - 1 }));
         return problem;
       });
+    },
+    talkOver: (token) => talkOver(talk(), token),
+    aloneTalk() {
+      const current = talk();
+      return current?.alone ? { token: current.token, root: current.root, ...current.alone } : null;
+    },
+    // All messages of the conversation that began with `root`, in the order they were stored.
+    conversation: (root) => q.conversation.all(root).map(toRecord),
+    holdTalk() {
+      const lock = tryLock(file("talk.lock"), CHECK_MS);
+      return lock && (() => lock.close());
+    },
+    talkRunning() {
+      const lock = tryLock(file("talk.lock"), CHECK_MS);
+      lock?.close();
+      return lock === null;
     },
     stopTalk: () => { q.setState.run("talk", null); },
 

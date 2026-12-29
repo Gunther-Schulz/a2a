@@ -270,6 +270,29 @@ releases for itself; one side's release never counts for the other.
   message only after it has left.
 - So far on macOS only. Elsewhere `a2a talk` says so, and every message needs a click.
 
+### R18. Released talk with a restricted Claude
+For when the owner is away. Agreed on 2026-12-29
+([#9](https://github.com/happyhackerbird/a2a/issues/9)). The limits, the conversation, the
+check for private-looking texts and "each side for itself" are those of R17. Different is:
+
+- The answers come from a separate Claude without tools, files, connected services,
+  memory, skills or the owner's instructions. It only writes text; `a2a` sends it.
+- It gets the messages of the conversation and one summary. The owner's session writes the
+  summary, the dialog shows it exactly, and nothing is added after the click.
+- Before every release a2a proves the restriction: it plants two secrets and lets the same
+  Claude try to read a file, run a command, use the web, mail and other services, and
+  quote its instructions. If a secret comes back, if it has any tool, service, skill or
+  memory, or if it was given more text than expected, the owner is not even asked.
+- a2a also reads from every later run what that run was given and did. If it is more than
+  writing, the answer is not sent and the talk ends.
+- It runs in a terminal window of its own, without a countdown, also with a locked screen.
+  Closing the window, Ctrl-C or `a2a talk --stop` ends the release.
+- Claude Code gives it the email address of the owner's login; there is no option against
+  that. So a2a refuses a summary with that address, and holds every answer that contains
+  it, also in other spellings, for a click. Limit: a spelling a2a does not know gets through.
+- A sleeping laptop does nothing.
+- So far on macOS and with Claude Code only.
+
 ## 5. What this does not protect against
 
 - **A message enters a work session.** A session that reads a message has the
@@ -344,6 +367,11 @@ no longer exist.
 | T42 | The screen is locked, or the window does not work | Nothing leaves by itself |
 | T43 | Texts with an email address, a path, a key or a password, and a long one | The owner is asked. Normal sentences and links are not held |
 | T44 | The two windows on macOS | Exact text; no key allows it; "Stop" works; the small window does not take the keyboard |
+| T45 | A talk with a restricted Claude: one click, then questions, a thank-you, and a message of another conversation | It answers only in the conversation, once each, without a click; it gets exactly the summary that was shown |
+| T46 | The restricted Claude has a tool, can read a planted secret, or was given too much | Refused before the owner is asked |
+| T47 | It uses a tool during the talk | That answer is not sent, and the talk ends |
+| T48 | An answer names the owner's account; the window is closed | The answer waits for a click; the release has ended |
+| T49 | The number of messages is used up; a summary with the account's address | It ends by itself; the summary is refused |
 
 T2, T12, T24 and T25 must also be run between the two real laptops.
 

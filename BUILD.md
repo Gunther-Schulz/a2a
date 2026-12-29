@@ -174,10 +174,9 @@ check fails:
 Then the control characters are removed from the text (`SPEC.md` R15), and only
 that cleaned text is stored. `envelope.mjs` offers this as one function, which
 `a2a send` also uses before the dialog. Removed are: the C0 controls except line
-feed and tab, DEL, the C1 controls, and the Unicode characters that change text
-direction or are invisible formatting (U+200B to U+200F, U+202A to U+202E,
-U+2060 to U+2069, U+FEFF, U+061C, U+E0000 to U+E0FFF). CR LF, a lone carriage return, U+2028 and
-U+2029 become a line feed. The details are in `docs/design/envelope.md`.
+feed and tab, DEL, the C1 controls, and every Unicode character that shows nothing or
+changes the text direction. CR LF, a lone carriage return, U+2028 and U+2029 become a
+line feed. The details are in `docs/design/envelope.md`.
 
 A message that fails check 1, 2, 3 or 5 is withheld: it is noted in the store
 with the reason and without its text, and the owner is told by

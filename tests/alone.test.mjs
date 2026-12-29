@@ -94,6 +94,15 @@ describe("a2a talk --alone", { concurrency: 3 }, () => {
     assert.equal(posts(server), before);
   });
 
+  test("T47: if it is given more than the talk later on, that answer is not sent and the talk ends", async (t) => {
+    const { server, how, release, window } = await away(t), before = posts(server);
+    how({ given: 5878 });
+    await release();
+    await has(window, "has ended", "the end");
+    assert.match(window.log(), /was given more than it should be/);
+    assert.equal(posts(server), before);
+  });
+
   test("T48: what names the account or looks private waits for a click", async (t) => {
     const { server, two, how, release, window } = await away(t), before = posts(server);
     how({ text: "Write to Jane Doe at acme corp." });

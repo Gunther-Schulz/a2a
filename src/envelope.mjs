@@ -21,7 +21,9 @@ export class A2aError extends Error {
 const NAME = /^[A-Za-z0-9_-]{1,32}$/;
 const HEX_ID = /^[0-9a-f]{32}$/;
 const KEY_TEXT = /^[A-Za-z0-9+/]{43}=\n?$/;
-const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E0FFF}]/gu;
+// Controls, and everything that shows nothing: it could hide a text from the owner.
+// U+FE0F stays directly after an emoji, where it chooses the coloured form.
+const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2800\p{Cf}\p{Co}]|(?!\uFE0F)\p{Default_Ignorable_Code_Point}|(?<!\p{Extended_Pictographic})\uFE0F/gu;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function cleanText(text) {

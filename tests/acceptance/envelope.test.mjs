@@ -14,7 +14,7 @@ const ID2 = "ffeeddccbbaa99887766554433221100";
 const TOPIC = "peer-topic";
 const KAT_WIRE = '{"v":1,"h":"eyJ2IjoxLCJpZCI6IjAwMTEyMjMzNDQ1NTY2Nzc4ODk5YWFiYmNjZGRlZWZmIiwiZnJvbSI6ImJvYiIsInRvIjoiYWxpY2UiLCJ0IjoxNzk4NDkxNjAwMDAwLCJyZSI6bnVsbH0=","n":"AQEBAQEBAQEBAQEB","c":"HoTl2/88k0QdtEji1C3oLMSLgZ3u"}';
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E0FFF}]/u;
+const REMOVED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2800\p{Cf}\p{Co}]|(?!\uFE0F)\p{Default_Ignorable_Code_Point}/u;
 
 // A random source that hands out the known-answer bytes and records what was asked.
 function katRandom() {
@@ -204,9 +204,24 @@ test("case 9: both ends of every removed range are removed", () => {
 
 test("case 10: the neighbours of every range stay", () => {
   for (const c of [0x0020, 0x007E, 0x00A0, 0x061B, 0x061D, 0x200A, 0x2010, 0x2027, 0x202F, 0x205F,
-    0x206A, 0xFEFE, 0xFFFD, 0x00AD, 0xFE0F, 0xDFFFF, 0xE1000]) {
+    0xFEFE, 0xFFFD, 0x00AC, 0x00AE, 0x27FF, 0x2801, 0x3163, 0x3165, 0xDFFFF, 0xE1000]) {
     assert.equal(cleanText("a" + cp(c) + "b"), "a" + cp(c) + "b", hex(c));
   }
+});
+
+test("case 10b: characters that show nothing are removed, wherever they are", () => {
+  for (const c of [0x00AD, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180E, 0x180F, 0x2065, 0x206A, 0x206F, 0x2800, 0x3164,
+    0xE000, 0xF8FF, 0xFE00, 0xFE0E, 0xFFA0, 0xFFF0, 0xFFF9, 0xFFFB, 0x1BCA0, 0x1D173, 0xE0001, 0xF0000, 0x10FFFD]) {
+    assert.equal(cleanText("a" + cp(c) + "b"), "ab", hex(c));
+    assert.equal(cleanText("\u{1F600}" + cp(c)), "\u{1F600}", hex(c));
+  }
+});
+
+test("case 10c: U+FE0F stays only directly after an emoji, and once", () => {
+  for (const kept of ["\u2764\uFE0F", "ok \u26A0\uFE0F!", "\u{1F600}\uFE0F"]) assert.equal(cleanText(kept), kept);
+  assert.equal(cleanText("\u2764\uFE0F\uFE0F\uFE0F"), "\u2764\uFE0F");
+  assert.equal(cleanText("\u2764\u200B\uFE0F"), "\u2764");
+  for (const before of ["", "a", "1", "#", " ", "\n"]) assert.equal(cleanText(before + "\uFE0F"), before);
 });
 
 test("case 11: escape sequences lose their escape and stay as visible text", () => {
@@ -822,7 +837,7 @@ test("case 83: cleanText properties over random texts", () => {
     assert.ok(!/[\r\u2028\u2029]/u.test(y), `line breaks ${show}`);
     assert.ok(!REMOVED.test(y), `removed ${show}`);
     assert.equal([...y].filter((c) => c === "\t").length, [...x].filter((c) => c === "\t").length, `tabs ${show}`);
-    const kept = (s) => [...s.toWellFormed()].filter((c) => !REMOVED.test(c) && !LB.test(c)).join("");
+    const kept = (s) => [...s.toWellFormed()].filter((c) => !REMOVED.test(c) && !LB.test(c) && c !== "\uFE0F").join("");
     assert.equal(kept(y), kept(x), `kept ${show}`);
     const breaks = [...x.toWellFormed().replace(/\r\n/g, "\n")].filter((c) => LB.test(c)).length;
     assert.equal([...y].filter((c) => c === "\n").length, breaks, `line feeds ${show}`);

@@ -205,9 +205,10 @@ dropped are listed in section 10.
   everything that could clear the screen, move the cursor, change colours or
   reverse the direction of text. Line breaks and tabs stay. A lone carriage return
   and the Unicode line and paragraph separators become line breaks.
-- Characters that are normally not displayed but can carry a hidden text for an
-  agent are removed too: U+E0000 to U+E0FFF. The cost is a few flag emoji, such as
-  Scotland's.
+- Characters that show nothing are removed too, because they can hide a text from the
+  owner that an agent reads: everything Unicode calls ignorable, format characters,
+  private-use characters and the empty Braille pattern. The cost is small: joined emoji
+  are shown one by one, and a few flags, such as Scotland's, turn black.
 - The same is done to a text before it is shown in the dialog and sent, so what
   the owner sees is what leaves.
 - Every line of a message is printed with a fixed mark in front of it. A message
@@ -357,7 +358,7 @@ no longer exist.
 | T31 | `a2a wait` without `a2a watch` running; `a2a read <id>` for a message already read | The first stops at once and says to start the live log; the second prints that one message again |
 | T32 | `a2a wait` runs for its full time and no message arrives | It ends by itself with a line that nothing arrived, and a later message is not lost |
 | T33 | A text that holds the shell's end word followed by a command, sent the way `commands/a2a.md` says | No command runs, and `a2a send` gets the text unchanged |
-| T34 | A text with hidden characters (U+E0000 to U+E0FFF), sent, and the same arriving from a changed program | The dialog and `a2a read` show the text without them |
+| T34 | A text with hidden characters, sent, and the same arriving from a changed program | The dialog and `a2a read` show the text without them |
 | T35 | While the default session handles a message, the owner says `here` in another session, or `off`; then the first session starts `a2a wait --again` | It ends at once; the other session keeps the role, or no session has it |
 | T36 | A message is withheld as from the future or not decryptable; then the clock or the key is put right | The next fetch stores it as unread. One withheld for another reason is not tried again |
 | T37 | `a2a send` whose output cannot be printed | The message is in the history, and the owner is told that it was sent |
@@ -370,7 +371,7 @@ no longer exist.
 | T44 | The two windows on macOS | Exact text; no key allows it; "Stop" works; the small window does not take the keyboard |
 | T45 | A talk with a restricted Claude: one click, then questions, a thank-you, and a message of another conversation | It answers only in the conversation, once each, without a click; it gets exactly the summary that was shown |
 | T46 | The restricted Claude has a tool, can read a planted secret, or was given too much | Refused before the owner is asked |
-| T47 | It uses a tool during the talk | That answer is not sent, and the talk ends |
+| T47 | It uses a tool, or is given more than the talk, during the talk | That answer is not sent, and the talk ends |
 | T48 | An answer names the owner's account; the window is closed | The answer waits for a click; the release has ended |
 | T50 | A second release on the same day; after an update; after a refused answer; after 24 hours | The proof is not repeated in the first case, and is in the others |
 | T49 | The number of messages is used up; a summary with the account's address | It ends by itself; the summary is refused |

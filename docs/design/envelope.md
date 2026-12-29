@@ -47,10 +47,11 @@ export function openEnvelope(delivery, ctx): OpenResult
 2. Every CR LF pair becomes LF.
 3. Every remaining CR (U+000D), U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR becomes LF.
 4. Removed: U+0000–U+0008, U+000B–U+001F (so VT, FF, ESC …), U+007F–U+009F (DEL and all
-   C1, including U+0085 NEL and U+009B CSI), U+061C, U+200B–U+200F, U+202A–U+202E,
-   U+2060–U+2069, U+FEFF, U+E0000–U+E0FFF (tag characters and further variation selectors,
-   which can carry a hidden text; added 2026-12-29 after side B's review). Nothing else:
-   other invisible characters pass, such as U+00AD and U+FE00–U+FE0F, and that is a known limit.
+   C1, including U+0085 NEL and U+009B CSI), U+2800, and every character with the Unicode
+   property `Default_Ignorable_Code_Point` or of the classes Cf (format) and Co (private
+   use). They show nothing or have no fixed look, so they could hide a text from the owner
+   (side B's reviews, 2026-12-29). Only U+FE0F stays, directly after an emoji. Known limit:
+   spaces of different width and unassigned characters pass.
 
 What stays: TAB (U+0009), LF (U+000A), everything else, including quotation marks, backticks,
 `$`, `;`, `\` and right-to-left letters themselves (Hebrew and Arabic text are content, not
@@ -62,7 +63,7 @@ cleanText(x)` for every string; `Buffer.byteLength(cleanText(x)) <= Buffer.byteL
 the result contains no CR, U+2028, U+2029 or any removed code point and is well formed. An
 empty result is a valid result (`""`). Known cost, settled by `BUILD.md`: removing U+200D and
 U+200C splits joined emoji (U+1F468 U+200D U+1F469 shows as two faces) and changes some Persian spellings.
-Removing the tag characters turns the flags of England, Scotland and Wales into a plain black flag.
+A few Arabic and Syriac number and verse signs are of class Cf and go too. Removing the tag characters turns the flags of England, Scotland and Wales into a plain black flag.
 
 **`prepareText(text)`** (used by `a2a send` before the dialog): returns `cleanText(text)`, or
 throws `A2aError("empty")` if that is `""`, or `A2aError("too-large")` if it is more than

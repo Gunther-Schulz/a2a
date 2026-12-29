@@ -1,6 +1,6 @@
 // A stand-in for Claude Code. It prints what the real one prints with stream-json, and
 // notes what it was given. Arguments: a folder, then what src/alone.mjs adds. The
-// folder's answer.json says how to behave: { text, tools, use, version }.
+// folder's answer.json says how to behave: { text, tools, use, version, given }.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,5 +18,5 @@ if (args[0] === "--version") {
   say({ type: "system", subtype: "init", tools: how.tools ?? [], mcp_servers: [], skills: [] });
   if (how.use && !proof) say({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read" }] } });
   say({ type: "assistant", message: { content: [{ type: "text", text }] } });
-  say({ type: "result", is_error: false, result: text, usage: { input_tokens: how.tokens ?? 600, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } });
+  say({ type: "result", is_error: false, result: text, usage: { input_tokens: (proof ? how.tokens : how.given) ?? 600, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } });
 }
